@@ -242,6 +242,15 @@
     .today-stats-row { font-size: .8rem; color: var(--muted); margin-top: 10px; }
     .today-stats-tomorrow { font-size: .74rem; color: var(--muted); margin-top: 3px; }
 
+    /* ── 複習進度比例（依類別，寬鬆版：出現過就算）── */
+    .type-progress-row:empty { margin-top: 0 !important; }
+    .tp-item { margin-bottom: 8px; }
+    .tp-item:last-child { margin-bottom: 0; }
+    .tp-item-top { display: flex; justify-content: space-between; font-size: .76rem; color: var(--muted); margin-bottom: 3px; }
+    .tp-item-label { font-weight: 600; color: var(--text); }
+    .tp-bar-track { background: var(--border); border-radius: 3px; height: 4px; overflow: hidden; }
+    .tp-bar-fill { background: var(--purple); height: 100%; border-radius: 3px; transition: width .35s ease; }
+
     /* ── 弱點特訓（功能 3）── */
     .weakest-training-row { margin-top: 12px; }
     .weakest-training-row:empty { margin-top: 0; }
@@ -320,6 +329,14 @@
   <div class="panel">
     <div class="panel-label">篩選分類（不選 = 全部）</div>
     <div class="pill-row" id="h-filters"><span style="font-size:.78rem;color:var(--muted)">匯入或新增詞彙後可篩選</span></div>
+
+    <div class="panel-label" style="margin-top:14px">篩選匯入日期（不選 = 全部・選了會直接放行新字，不受關卡鎖定限制）</div>
+    <div class="pill-row" id="h-date-filters"><span style="font-size:.78rem;color:var(--muted)">匯入或新增詞彙後可篩選</span></div>
+
+    <div class="panel-label" style="margin-top:14px">篩選類別（不選 = 全部・可複選）</div>
+    <div class="pill-row" id="h-type-filters"><span style="font-size:.78rem;color:var(--muted)">匯入或新增詞彙後可篩選</span></div>
+
+    <div class="type-progress-row" id="type-progress-row" style="margin-top:14px"></div>
   </div>
 
   <button class="btn btn-primary btn-block" id="h-start" onclick="startStudy()">開始複習</button>
@@ -613,6 +630,12 @@ function isDue(c)   { return c.sm2?.next && c.sm2.next <= todayStr(); }
 function isDueOrNew(c) { return isNew(c) || isDue(c); }
 function defSm2()   { return { reps: 0, interval: 0, ef: 2.5, next: null }; }
 
+// 從 created_at 取出匯入日期（YYYY-MM-DD）。手動新增、尚未同步的卡片沒有
+// created_at，回傳空字串，不會落入任何日期篩選 pill。
+function importDateOf(c) {
+  return (c.created_at || '').slice(0, 10);
+}
+
 // ══ Stage system (10-word gating) ═══════════════════════════════════════════
 const STAGE_SIZE = 10;
 const DAILY_DUE_CAP = 20;
@@ -654,19 +677,34 @@ function getCurrentStageIndex(stages) {
 
 // Pure queue builder — no DOM / localStorage / network access, so it can be
 // unit-tested directly with plain mock data (see scratchpad stage-logic test).
-// opts: { cats: string[] (category filter, [] = all), clearedToday: boolean, catchUp: boolean }
+// opts: {
+//   cats: string[]  (category/topic filter, [] = all)
+//   dates: string[] (import-date filter, YYYY-MM-DD, [] = all)
+//   types: string[] (word/phrase/sentence_pattern/grammar_note filter, [] = all)
+//   clearedToday: boolean, catchUp: boolean
+// }
 // catchUp=true surfaces the current stage's learned-but-ungraduated, not-yet-due cards
 // as an "ahead review" tail on the due queue, so a stage can graduate the same day.
+// dates/types 篩選一旦啟用（非空陣列），視為使用者主動指定範圍，新字直接從篩選
+// 結果放行，不受目前關卡鎖定（curIdx）與「今日已過關」節流限制——cats 篩選則沿用
+// 原本行為（仍受關卡鎖定），維持既有每日步調的預設體驗。
 // Returns { due, newCards, dueTotal, curIdx, stageCount, stages, aheadCount }
 function computeQueues(cards, opts = {}) {
   const cats = opts.cats || [];
+  const dates = opts.dates || [];
+  const types = opts.types || [];
   const clearedToday = !!opts.clearedToday;
   const catchUp = !!opts.catchUp;
+  const bypassStageGate = dates.length > 0 || types.length > 0;
 
   const stages = getStages(cards);
   const curIdx = getCurrentStageIndex(stages);
 
-  const pool = cats.length ? cards.filter(c => cats.includes(c.category)) : cards;
+  const pool = cards.filter(c =>
+    (!cats.length  || cats.includes(c.category)) &&
+    (!dates.length || dates.includes(importDateOf(c))) &&
+    (!types.length || types.includes(c.type))
+  );
   const poolIds = new Set(pool.map(c => c.id));
 
   const dueAll = pool.filter(isDue).sort((a, b) => {
@@ -686,8 +724,12 @@ function computeQueues(cards, opts = {}) {
   }
 
   let newCards = [];
-  if (curIdx >= 0 && dueAll.length <= DAILY_DUE_CAP && !clearedToday) {
-    newCards = stages[curIdx].filter(c => poolIds.has(c.id) && isNew(c)).slice(0, STAGE_SIZE);
+  if (dueAll.length <= DAILY_DUE_CAP) {
+    if (bypassStageGate) {
+      newCards = pool.filter(isNew).slice(0, STAGE_SIZE);
+    } else if (curIdx >= 0 && !clearedToday) {
+      newCards = stages[curIdx].filter(c => poolIds.has(c.id) && isNew(c)).slice(0, STAGE_SIZE);
+    }
   }
 
   return { due, newCards, dueTotal: dueAll.length, curIdx, stageCount: stages.length, stages, aheadCount };
@@ -712,7 +754,10 @@ function setStageClearedDate(d) {
 // Thin stateful wrapper around computeQueues() for real app use.
 function currentQueues() {
   const catchUp = isCatchUpActive();
-  return computeQueues(DB.cards, { cats: S.cats, clearedToday: getStageClearedDate() === todayStr() && !catchUp, catchUp });
+  return computeQueues(DB.cards, {
+    cats: S.cats, dates: S.dates, types: S.types,
+    clearedToday: getStageClearedDate() === todayStr() && !catchUp, catchUp
+  });
 }
 
 // ══ Streak ═══════════════════════════════════════════════════════════════
@@ -847,15 +892,15 @@ function submitAdd() {
 
 // ══ Session ═══════════════════════════════════════════════════════════════
 
-let S = { queue: [], idx: 0, reviewed: 0, flipped: false, cats: [] };
+let S = { queue: [], idx: 0, reviewed: 0, flipped: false, cats: [], dates: [], types: [] };
 
 function startStudy() {
   if (!DB.loaded) { toast('詞彙庫載入中，請稍候…'); return; }
   if (!DB.cards.length) { toast('請先新增或匯入詞彙'); return; }
   const { due, newCards } = currentQueues();
   const queue = [...due, ...newCards].sort(() => Math.random() - 0.5);
-  if (!queue.length) { toast('今天沒有待複習的卡片 🎉'); return; }
-  S = { queue, idx: 0, reviewed: 0, flipped: false, cats: S.cats };
+  if (!queue.length) { toast('目前篩選範圍內沒有待複習的卡片 🎉'); return; }
+  S = { queue, idx: 0, reviewed: 0, flipped: false, cats: S.cats, dates: S.dates, types: S.types };
   go('s-study');
   showCard();
 }
@@ -1099,16 +1144,74 @@ function refreshHome() {
   const allCats = [...new Set(DB.cards.map(c => c.category).filter(Boolean))];
   if (!allCats.length) {
     fp.innerHTML = '<span style="font-size:.78rem;color:var(--muted)">載入詞彙後顯示分類</span>';
-    return;
-  }
-  fp.innerHTML = '';
-  allCats.forEach(cat => {
-    makePill(fp, cat, S.cats.includes(cat), () => {
-      const i = S.cats.indexOf(cat);
-      i >= 0 ? S.cats.splice(i, 1) : S.cats.push(cat);
-      refreshHome();
+  } else {
+    fp.innerHTML = '';
+    allCats.forEach(cat => {
+      makePill(fp, cat, S.cats.includes(cat), () => {
+        const i = S.cats.indexOf(cat);
+        i >= 0 ? S.cats.splice(i, 1) : S.cats.push(cat);
+        refreshHome();
+      });
     });
-  });
+  }
+
+  const fpDate = document.getElementById('h-date-filters');
+  const allDates = [...new Set(DB.cards.map(importDateOf).filter(Boolean))].sort();
+  if (!allDates.length) {
+    fpDate.innerHTML = '<span style="font-size:.78rem;color:var(--muted)">載入詞彙後顯示匯入日期</span>';
+  } else {
+    fpDate.innerHTML = '';
+    allDates.forEach(d => {
+      makePill(fpDate, d, S.dates.includes(d), () => {
+        const i = S.dates.indexOf(d);
+        i >= 0 ? S.dates.splice(i, 1) : S.dates.push(d);
+        refreshHome();
+      });
+    });
+  }
+
+  const fpType = document.getElementById('h-type-filters');
+  const allTypes = [...new Set(DB.cards.map(c => c.type).filter(Boolean))];
+  if (!allTypes.length) {
+    fpType.innerHTML = '<span style="font-size:.78rem;color:var(--muted)">載入詞彙後顯示類別</span>';
+  } else {
+    fpType.innerHTML = '';
+    allTypes.forEach(t => {
+      makePill(fpType, TYPE_FILTER_LABELS[t] || t, S.types.includes(t), () => {
+        const i = S.types.indexOf(t);
+        i >= 0 ? S.types.splice(i, 1) : S.types.push(t);
+        refreshHome();
+      });
+    });
+  }
+
+  renderTypeProgress();
+}
+
+// ══ 複習進度比例（依類別，寬鬆版：只要出現在複習清單過就算，不論對錯）══════
+const TYPE_FILTER_LABELS = { word: '單字', phrase: '片語', sentence_pattern: '句型', grammar_note: '文法' };
+const TYPE_PROGRESS_ORDER = ['word', 'phrase', 'sentence_pattern', 'grammar_note'];
+
+function renderTypeProgress() {
+  const el = document.getElementById('type-progress-row');
+  if (!el) return;
+  const rows = TYPE_PROGRESS_ORDER.map(t => {
+    const ofType = DB.cards.filter(c => c.type === t);
+    if (!ofType.length) return null;
+    const reviewed = ofType.filter(c => !isNew(c)).length;
+    const pct = ofType.length ? Math.round(reviewed / ofType.length * 100) : 0;
+    return { label: TYPE_FILTER_LABELS[t] || t, reviewed, total: ofType.length, pct };
+  }).filter(Boolean);
+
+  if (!rows.length) { el.innerHTML = ''; return; }
+
+  el.innerHTML = rows.map(r =>
+    '<div class="tp-item">' +
+      '<div class="tp-item-top"><span class="tp-item-label">' + esc(r.label) + '</span>' +
+      '<span>' + r.reviewed + ' / ' + r.total + '</span></div>' +
+      '<div class="tp-bar-track"><div class="tp-bar-fill" style="width:' + r.pct + '%"></div></div>' +
+    '</div>'
+  ).join('');
 }
 
 // ══ Stage map rendering ══════════════════════════════════════════════════
@@ -1387,7 +1490,7 @@ function startWeakestTraining() {
   if (!DB.loaded) { toast('詞彙庫載入中，請稍候…'); return; }
   const weakest = getWeakestCards(DB.cards, 5);
   if (!weakest.length) { toast('目前沒有可特訓的單字（需已學習過的卡片）'); return; }
-  S = { queue: [...weakest], idx: 0, reviewed: 0, flipped: false, cats: S.cats };
+  S = { queue: [...weakest], idx: 0, reviewed: 0, flipped: false, cats: S.cats, dates: S.dates, types: S.types };
   go('s-study');
   showCard();
 }
