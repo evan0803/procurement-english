@@ -272,6 +272,12 @@ CI 已設定（`.github/workflows/test.yml`），push 到 `main` 或開 PR 會�
 **部署有相依性**。資料庫 migration 已經跑了，所以必須用這一版 `index.html`。
 舊版不會壞（新欄位有預設值），但不會累計失敗次數，留存率會卡在起始值。
 
+**iOS Safari 播不動自己錄的音（2026-08-16 修）**。實機回報：iPhone 錄完一次，
+按播放只跳「無法播放錄音」，看起來像錄音壞掉，實際是回放。兩個 iOS 限制疊在一起：
+`blob:` URL 播 MediaRecorder 產物常被拒；每次 `new Audio()` 也不被信任（只放行被手勢
+解鎖過的元素）。現在改成重用同一個 `<audio>`，`blob:` 失敗就轉 `data:` URL 重播並記住
+偏好；`shPickMime()` 在 Safari 改為優先 `audio/mp4`。錯誤提示會帶上錯誤名稱，方便下次回報。
+
 **Service Worker 快取只收成功的回應（2026-08-16 修）**。`app/sw.js` 原本對同網域資源
 是 cache-first 且不看狀態碼就寫快取。音檔尚未生成前 `./audio/*.mp3` 會回 404，
 若把 404 存進快取，之後真的放上音檔仍會一直吃到舊的 404。

@@ -2235,7 +2235,9 @@ let SH = {
   queue: [], idx: 0, stage: 1, listens: 0,
   src: 'learned', count: 10,
   rec: null, stream: null, chunks: [], blobUrl: null,
-  recTimer: null, myAudio: null, done: 0
+  recTimer: null, myAudio: null, done: 0,
+  // blob 本體要留著：iOS 播不動 blob: URL 時得靠它轉 data: URL（見 shPlayMine）
+  blob: null, dataUrl: null, preferDataUrl: false
 };
 
 // 抽出可供跟讀的句子（單字卡用例句；句型卡本身就是句子）
@@ -2348,16 +2350,57 @@ function shPlayOriginal(cb) {
   renderShadow();
 }
 
-function shPlayMine(cb) {
-  if (!SH.blobUrl) return;
-  try {
-    if (SH.myAudio) { try { SH.myAudio.pause(); } catch (e) {} }
-    const a = new Audio(SH.blobUrl);
-    SH.myAudio = a;
-    a.onended = () => { if (typeof cb === 'function') cb(); };
-    const pr = a.play();
-    if (pr && pr.catch) pr.catch(() => toast('無法播放錄音'));
-  } catch (e) { toast('無法播放錄音'); }
+// iOS Safari 播不動自己錄的音，卡在兩個地方，兩個都要繞：
+//   (1) blob: URL —— MediaRecorder 產出的檔案用 new Audio(blob:…) 播放常常直接被拒。
+//       data: URL 走的是另一條解碼路徑，在 iOS 上可靠得多，所以第一次失敗就轉過去，
+//       並記住這台裝置的偏好，之後直接走 data:（轉檔成本只在第一次）。
+//   (2) 每次 new Audio() —— iOS 只放行「曾被使用者手勢啟動過」的那個元素。
+//       對照播放是原音播完才輪到自己，早就脫離手勢了，所以改成重用同一個 <audio>。
+function shAudioEl() {
+  if (!SH.myAudio) SH.myAudio = new Audio();
+  return SH.myAudio;
+}
+
+function shDataUrl() {
+  if (SH.dataUrl) return Promise.resolve(SH.dataUrl);
+  if (!SH.blob)   return Promise.reject(new Error('no blob'));
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload  = () => { SH.dataUrl = fr.result; resolve(SH.dataUrl); };
+    fr.onerror = () => reject(fr.error || new Error('FileReader failed'));
+    fr.readAsDataURL(SH.blob);
+  });
+}
+
+function shPlaySrc(a, src, cb, onFail) {
+  a.onended = () => { if (typeof cb === 'function') cb(); };
+  a.onerror = () => onFail('MediaError' + ((a.error && a.error.code) || ''));
+  a.src = src;
+  const pr = a.play();
+  if (pr && pr.catch) pr.catch(err => onFail((err && err.name) || 'PlayRejected'));
+}
+
+async function shPlayMine(cb) {
+  if (!SH.blobUrl && !SH.blob) return;
+  const a = shAudioEl();
+  try { a.pause(); } catch (e) {}
+
+  let switched = false;
+  const fail = async (why) => {
+    if (switched || SH.preferDataUrl) { toast('無法播放錄音：' + why); return; }
+    switched = true;
+    SH.preferDataUrl = true;      // 這台裝置往後一律走 data:
+    try {
+      shPlaySrc(a, await shDataUrl(), cb, w => toast('無法播放錄音：' + w));
+    } catch (e) {
+      toast('無法播放錄音：' + ((e && e.name) || why));
+    }
+  };
+
+  let src = SH.blobUrl;
+  if (SH.preferDataUrl) { try { src = await shDataUrl(); } catch (e) { src = SH.blobUrl; } }
+  if (!src) { fail('no-src'); return; }
+  shPlaySrc(a, src, cb, fail);
 }
 
 function shPlayAB() {
@@ -2369,16 +2412,31 @@ function shPlayAB() {
 // ── 錄音 ──────────────────────────────────────────────
 function shPickMime() {
   if (!window.MediaRecorder) return null;
-  const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  // Safari（含 iOS）真正能「錄得出來又播得回去」的只有 mp4/AAC 這條路，
+  // 而它的 isTypeSupported 對 webm 的回報並不可靠——先問 mp4，才不會錄出
+  // 自己解不了的檔案。其他瀏覽器維持 webm/opus 優先（體積小、品質好）。
+  const cands = isSafariLike()
+    ? ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm']
+    : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
   for (const m of cands) {
     try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m; } catch (e) {}
   }
   return '';
 }
 
+function isSafariLike() {
+  const ua = navigator.userAgent || '';
+  // iPadOS 13+ 的 Safari 會自稱 Macintosh，靠觸控點數才分得出來
+  const iPadOS = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  return /iPhone|iPad|iPod/.test(ua) || iPadOS ||
+         (/Safari/.test(ua) && !/Chrome|Chromium|Android|CriOS|FxiOS|Edg/.test(ua));
+}
+
 function shClearBlob() {
   if (SH.blobUrl) { try { URL.revokeObjectURL(SH.blobUrl); } catch (e) {} }
   SH.blobUrl = null;
+  SH.blob = null;
+  SH.dataUrl = null;
 }
 
 async function shToggleRec() {
@@ -2398,7 +2456,7 @@ async function shToggleRec() {
       const type = (SH.rec && SH.rec.mimeType) || 'audio/webm';
       const blob = new Blob(SH.chunks, { type });
       shClearBlob();
-      if (blob.size > 0) SH.blobUrl = URL.createObjectURL(blob);
+      if (blob.size > 0) { SH.blob = blob; SH.blobUrl = URL.createObjectURL(blob); }
       else toast('沒收到音訊，再試一次');
       renderShadow();
     };
@@ -2423,7 +2481,8 @@ function shCleanup() {
   try { if (SH.rec && SH.rec.state === 'recording') SH.rec.stop(); } catch (e) {}
   clearTimeout(SH.recTimer);
   if (SH.stream) { try { SH.stream.getTracks().forEach(t => t.stop()); } catch (e) {} SH.stream = null; }
-  if (SH.myAudio) { try { SH.myAudio.pause(); } catch (e) {} SH.myAudio = null; }
+  // 音訊元素刻意保留不丟：它已經被使用者手勢解鎖過，iOS 下次才播得動（見 shPlayMine）
+  if (SH.myAudio) { try { SH.myAudio.pause(); SH.myAudio.removeAttribute('src'); } catch (e) {} }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   SH.rec = null;
   shClearBlob();

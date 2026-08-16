@@ -256,3 +256,71 @@ describe('三種題型都要能完整渲染', () => {
     });
   }
 });
+
+// ────────────────────────────────────────────────────────────────
+describe('跟讀回放：iOS 播不動 blob: 時要能自救', () => {
+  // Bug：iPhone 上錄完一次，按播放只跳「無法播放錄音」，看起來像錄音壞掉。
+  // 實際是 iOS Safari 對 MediaRecorder 產出的 blob: URL 支援不穩，
+  // 必須改走 data: URL；且播放器要重用同一個 <audio>（iOS 只放行被手勢解鎖過的那個）。
+  const stub = (prefer) => `
+    window.__played = [];
+    window.Audio = function () {
+      this.play = () => {
+        window.__played.push(String(this.src));
+        return String(this.src).startsWith('blob:')
+          ? Promise.reject({ name: 'NotSupportedError' })   // 模擬 iOS 的行為
+          : Promise.resolve();
+      };
+      this.pause = () => {};
+      this.removeAttribute = () => {};
+    };
+    window.FileReader = function () {
+      this.readAsDataURL = () => { this.result = 'data:audio/mp4;base64,AAAA'; this.onload(); };
+    };
+    SH.myAudio = null; SH.dataUrl = null; SH.preferDataUrl = ${prefer};
+    SH.blob = { type: 'audio/mp4' }; SH.blobUrl = 'blob:fake-recording';
+  `;
+
+  test('blob: 被拒之後自動改用 data: 重播', async () => {
+    const r = await run(`(async () => {
+      ${stub(false)}
+      await shPlayMine();
+      await new Promise(res => setTimeout(res, 0));
+      return { played: window.__played, prefer: SH.preferDataUrl };
+    })()`);
+    assert.equal(r.played.length, 2, `應該試兩次（blob → data），實際：${r.played.length}`);
+    assert.ok(r.played[0].startsWith('blob:'), '第一次應先試 blob:');
+    assert.ok(r.played[1].startsWith('data:'), `退回時沒有改用 data:，實際：${r.played[1]}`);
+    assert.equal(r.prefer, true, '沒有記住偏好，下次還會再撞一次');
+  });
+
+  test('記住偏好後直接走 data:，不再空試 blob:', async () => {
+    const r = await run(`(async () => {
+      ${stub(true)}
+      await shPlayMine();
+      await new Promise(res => setTimeout(res, 0));
+      return window.__played;
+    })()`);
+    assert.equal(r.length, 1);
+    assert.ok(r[0].startsWith('data:'));
+  });
+
+  test('播放元素重用同一個，不是每次 new Audio', () => {
+    const same = run(`(() => { SH.myAudio = null; const a = shAudioEl(); return a === shAudioEl(); })()`);
+    assert.equal(same, true);
+  });
+
+  test('Safari 錄音優先挑 audio/mp4，不挑自己播不了的 webm', () => {
+    const picked = run(`(() => {
+      const orig = navigator.userAgent;
+      Object.defineProperty(navigator, 'userAgent', { configurable: true,
+        value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' });
+      window.MediaRecorder = function () {};
+      window.MediaRecorder.isTypeSupported = () => true;   // 兩種都說支援，看它挑哪個
+      const m = shPickMime();
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: orig });
+      return m;
+    })()`);
+    assert.equal(picked, 'audio/mp4');
+  });
+});
