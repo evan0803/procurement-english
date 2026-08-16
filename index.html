@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>採購英文複習</title>
+<!--
+  2026-08-16：本檔原本是 app/index.html 的整份複製（2026-07-29 由 GitHub 網頁上傳），
+  兩份會各自老化，且根目錄缺 manifest.webmanifest / icons / sw.js，PWA 與離線功能不會生效。
+  改為轉址：唯一的 App 只留 app/ 一份，舊書籤點進來會自動導到新版。
+  查詢字串與 hash 一併帶過去，未來若要在網址上傳參數也不會被吃掉。
+-->
+<link rel="canonical" href="./app/">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=./app/">
+<script>
+  location.replace('./app/' + location.search + location.hash);
+</script>
+<style>
+  body { font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; display: grid;
+         place-items: center; min-height: 80vh; margin: 0; color: #334155; }
+  a { color: #3b82f6; }
+</style>
+</head>
+<body>
+  <p>正在前往<a href="./app/">採購英文複習</a>…</p>
+</body>
+</html>
