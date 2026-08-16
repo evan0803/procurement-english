@@ -310,17 +310,85 @@ describe('跟讀回放：iOS 播不動 blob: 時要能自救', () => {
     assert.equal(same, true);
   });
 
-  test('Safari 錄音優先挑 audio/mp4，不挑自己播不了的 webm', () => {
+  test('Safari 不指定錄音格式，交給瀏覽器原生預設', () => {
+    // Bug：明寫 audio/webm 會錄出 Safari 自己播不了的檔；改成明寫 audio/mp4
+    // 又變成整包 0 byte。兩種都踩過，只有「不指定」沒出過事。
     const picked = run(`(() => {
       const orig = navigator.userAgent;
       Object.defineProperty(navigator, 'userAgent', { configurable: true,
         value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' });
       window.MediaRecorder = function () {};
-      window.MediaRecorder.isTypeSupported = () => true;   // 兩種都說支援，看它挑哪個
+      window.MediaRecorder.isTypeSupported = () => true;   // 全部都說支援，看它挑哪個
       const m = shPickMime();
       Object.defineProperty(navigator, 'userAgent', { configurable: true, value: orig });
       return m;
     })()`);
-    assert.equal(picked, 'audio/mp4');
+    assert.equal(picked, '', `Safari 不該指定格式，實際指定了：${picked}`);
+  });
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('跟讀錄音：空音訊與失效的麥克風串流', () => {
+  // Bug：iPhone 上錄完跳「沒收到音訊」。成因有二——iOS 只在 stop 那刻給資料時
+  // 常常整包空的（要 timeslice），以及播放其他音訊後麥克風軌道會變 muted。
+  const recStub = `
+    window.__gum = 0;
+    window.__started = null;
+    const track = (state) => ({ readyState: state.readyState || 'live', muted: !!state.muted, stop() { this.readyState = 'ended'; } });
+    window.__mkStream = (opts) => ({ getAudioTracks: () => [track(opts || {})], getTracks() { return this.getAudioTracks(); } });
+    navigator.mediaDevices = {
+      getUserMedia: async () => { window.__gum++; return window.__mkStream({}); }
+    };
+    window.MediaRecorder = function (stream, opts) {
+      this.stream = stream; this.state = 'inactive';
+      this.mimeType = (opts && opts.mimeType) || 'audio/mp4';
+      this.start = (slice) => { window.__started = slice === undefined ? 'no-timeslice' : slice; this.state = 'recording'; };
+      this.stop = () => { this.state = 'inactive'; if (this.onstop) this.onstop(); };
+    };
+    window.MediaRecorder.isTypeSupported = () => true;
+    SH.stream = null; SH.rec = null; SH.chunks = [];
+    SH.skipMime = false; SH.forceFreshStream = false;
+  `;
+
+  test('錄音要帶 timeslice，不能只等 stop 才拿資料', async () => {
+    const started = await run(`(async () => { ${recStub} await shToggleRec(); clearTimeout(SH.recTimer); return window.__started; })()`);
+    assert.notEqual(started, 'no-timeslice', 'start() 沒帶 timeslice，iOS 會錄到空的');
+    assert.ok(Number(started) > 0);
+  });
+
+  test('錄到空音訊時，下一次自動改用瀏覽器預設格式並重抓串流', async () => {
+    const r = await run(`(async () => {
+      ${recStub}
+      await shToggleRec();
+      SH.chunks = [];            // 模擬 iOS：一段資料都沒收到
+      SH.rec.stop();
+      clearTimeout(SH.recTimer);
+      return { skipMime: SH.skipMime, fresh: SH.forceFreshStream, blob: SH.blob };
+    })()`);
+    assert.equal(r.skipMime, true, '沒有改成不指定格式，下次還會再錄一次空的');
+    assert.equal(r.fresh, true, '沒有標記重抓串流');
+    assert.equal(r.blob, null);
+  });
+
+  test('麥克風軌道被靜音時要重抓，不能沿用', async () => {
+    const gum = await run(`(async () => {
+      ${recStub}
+      SH.stream = window.__mkStream({ muted: true });   // iOS 播完別的音訊後的狀態
+      await shToggleRec();
+      clearTimeout(SH.recTimer);
+      return window.__gum;
+    })()`);
+    assert.equal(gum, 1, 'muted 的軌道被沿用了，錄出來會是空的');
+  });
+
+  test('軌道正常時不重抓，避免 iOS 重複跳權限', async () => {
+    const gum = await run(`(async () => {
+      ${recStub}
+      SH.stream = window.__mkStream({});                // live 且未靜音
+      await shToggleRec();
+      clearTimeout(SH.recTimer);
+      return window.__gum;
+    })()`);
+    assert.equal(gum, 0);
   });
 });

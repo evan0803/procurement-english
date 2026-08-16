@@ -2237,7 +2237,9 @@ let SH = {
   rec: null, stream: null, chunks: [], blobUrl: null,
   recTimer: null, myAudio: null, done: 0,
   // blob 本體要留著：iOS 播不動 blob: URL 時得靠它轉 data: URL（見 shPlayMine）
-  blob: null, dataUrl: null, preferDataUrl: false
+  blob: null, dataUrl: null, preferDataUrl: false,
+  // 錄到空音訊時的自動退避策略（見 shToggleRec 的 onstop）
+  skipMime: false, forceFreshStream: false, lastMime: ''
 };
 
 // 抽出可供跟讀的句子（單字卡用例句；句型卡本身就是句子）
@@ -2412,12 +2414,11 @@ function shPlayAB() {
 // ── 錄音 ──────────────────────────────────────────────
 function shPickMime() {
   if (!window.MediaRecorder) return null;
-  // Safari（含 iOS）真正能「錄得出來又播得回去」的只有 mp4/AAC 這條路，
-  // 而它的 isTypeSupported 對 webm 的回報並不可靠——先問 mp4，才不會錄出
-  // 自己解不了的檔案。其他瀏覽器維持 webm/opus 優先（體積小、品質好）。
-  const cands = isSafariLike()
-    ? ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm']
-    : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  // Safari（含 iOS）一律不指定格式，交給它自己的原生預設（mp4/AAC）。
+  // 兩邊都踩過：isTypeSupported 對 webm 回報 true，卻錄出自己播不了的檔案；
+  // 改成明寫 audio/mp4 之後又變成整包 0 byte。不指定是唯一沒出過事的做法。
+  if (isSafariLike()) return '';
+  const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
   for (const m of cands) {
     try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m; } catch (e) {}
   }
@@ -2439,6 +2440,17 @@ function shClearBlob() {
   SH.dataUrl = null;
 }
 
+// 麥克風串流不是拿到就永遠有效：iOS 在播放其他音訊之後會把音軌轉成 muted，
+// 軌道也可能被系統收回變成 ended。這兩種狀態下錄出來的會是空的，要重抓。
+async function shEnsureStream(force) {
+  const usable = SH.stream && SH.stream.getAudioTracks &&
+    SH.stream.getAudioTracks().some(t => t.readyState === 'live' && !t.muted);
+  if (usable && !force) return SH.stream;
+  if (SH.stream) { try { SH.stream.getTracks().forEach(t => t.stop()); } catch (e) {} SH.stream = null; }
+  SH.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  return SH.stream;
+}
+
 async function shToggleRec() {
   if (SH.rec && SH.rec.state === 'recording') { shStopRec(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
@@ -2446,10 +2458,12 @@ async function shToggleRec() {
   }
   try {
     if ('speechSynthesis' in window) speechSynthesis.cancel();
-    if (!SH.stream) SH.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mime = shPickMime();
+    const stream = await shEnsureStream(SH.forceFreshStream);
+    SH.forceFreshStream = false;
+    const mime = SH.skipMime ? '' : shPickMime();
+    SH.lastMime = mime || '瀏覽器預設';
     SH.chunks = [];
-    SH.rec = mime ? new MediaRecorder(SH.stream, { mimeType: mime }) : new MediaRecorder(SH.stream);
+    SH.rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
     SH.rec.ondataavailable = e => { if (e.data && e.data.size) SH.chunks.push(e.data); };
     SH.rec.onstop = () => {
       clearTimeout(SH.recTimer);
@@ -2457,10 +2471,18 @@ async function shToggleRec() {
       const blob = new Blob(SH.chunks, { type });
       shClearBlob();
       if (blob.size > 0) { SH.blob = blob; SH.blobUrl = URL.createObjectURL(blob); }
-      else toast('沒收到音訊，再試一次');
+      else {
+        // 空錄音：下一次自動換策略——不指定格式 + 重抓麥克風串流。
+        // 訊息帶上當時用的格式與收到幾段，回報時才有得查。
+        toast('沒收到音訊（' + SH.lastMime + '・' + SH.chunks.length + ' 段），已換設定，請再錄一次', 3600);
+        SH.skipMime = true;
+        SH.forceFreshStream = true;
+      }
       renderShadow();
     };
-    SH.rec.start();
+    // 給 timeslice：iOS 若只在 stop 那一刻才要資料，常常整包空的；
+    // 每秒切一段可以確保錄音期間就有 chunk 進來。
+    SH.rec.start(1000);
     renderShadow();
     SH.recTimer = setTimeout(() => { if (SH.rec && SH.rec.state === 'recording') shStopRec(); }, 25000);
   } catch (e) {
