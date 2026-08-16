@@ -405,6 +405,35 @@ describe('跟讀錄音：空音訊與失效的麥克風串流', () => {
     assert.equal(r.索取麥克風, 1);
   });
 
+  test('播放中開錄：先停播放並重抓串流', async () => {
+    // Bug（實機除錯面板取證）：第三階段第一次錄音是 0 段。當下狀態
+    // 「我的=PLAYING@5.9」——上一段錄音還在播就開錄，iOS 一段資料都不給。
+    // 成功的幾次都是全部 paused + 新鮮串流，所以有東西在播就要停掉並重抓。
+    const r = await run(`(async () => {
+      ${recStub}
+      let paused = false;
+      SH.myAudio = { paused: false, pause() { paused = true; this.paused = true; }, removeAttribute() {} };
+      SH.stream = window.__mkStream({});          // 軌道本身看起來是好的
+      await shToggleRec();
+      clearTimeout(SH.recTimer);
+      return { 播放被停掉: paused, 重抓次數: window.__gum };
+    })()`);
+    assert.equal(r.播放被停掉, true, '沒有先停掉正在播放的音訊');
+    assert.equal(r.重抓次數, 1, '播放過後沒有重抓串流，iOS 上會錄到空的');
+  });
+
+  test('換階段時要停掉還在播的音訊', () => {
+    const paused = run(`(() => {
+      let p = false;
+      SH.myAudio = { paused: false, pause() { p = true; this.paused = true; }, removeAttribute() {} };
+      SH.queue = [{ id: 'x', english: 'test one two', example: 'This is a test sentence.' }];
+      SH.idx = 0; SH.stage = 2; SH.listens = 2;
+      shNextStage();
+      return p;
+    })()`);
+    assert.equal(paused, true, '換到第三階段時，上一段錄音還在播');
+  });
+
   test('軌道正常時不重抓，避免 iOS 重複跳權限', async () => {
     const gum = await run(`(async () => {
       ${recStub}

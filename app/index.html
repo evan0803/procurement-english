@@ -2491,6 +2491,23 @@ function shTrackInfo() {
     t.readyState + (t.muted ? '/muted' : '') + (t.enabled ? '' : '/disabled')).join(',') || 'no-track';
 }
 
+// 開錄之前一定要先把所有正在播的東西停掉。
+// 實機除錯面板的證據（2026-08-16）：失敗那次是「我的=PLAYING@5.9」——上一段錄音
+// 還在播就開錄，iOS 一段資料都不給（段數=0，錄了 11.3 秒）；成功的三次都是
+// 全部 paused 且串流新鮮。回傳值代表「剛才確實有東西在播」，用來決定要不要重抓串流。
+function shStopAllPlayback() {
+  let wasPlaying = false;
+  const els = [SH.myAudio, (typeof _audioEl !== 'undefined' ? _audioEl : null)];
+  els.forEach(el => { try { if (el && !el.paused) { wasPlaying = true; el.pause(); } } catch (e) {} });
+  try {
+    if ('speechSynthesis' in window) {
+      if (speechSynthesis.speaking || speechSynthesis.pending) wasPlaying = true;
+      speechSynthesis.cancel();
+    }
+  } catch (e) {}
+  return wasPlaying;
+}
+
 async function shToggleRec() {
   // 防重入：手機上 getUserMedia 要 1～2 秒（實測 iPhone 1467ms），這段期間按鈕
   // 毫無反應，使用者會再按一次。沒有這道閘門就會在同一條串流上建起兩個
@@ -2503,8 +2520,11 @@ async function shToggleRec() {
   SH.starting = true;
   renderShadow();            // 立刻把按鈕改成「準備中」，使用者才不會重複點
   try {
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
-    const stream = await shEnsureStream(SH.forceFreshStream);
+    // 剛才有東西在播 → 連麥克風串流一起重抓：iOS 的音訊工作階段從播放切到錄音
+    // 之後，舊串流雖然還是 live，實際上已經不送資料了（軌道狀態看不出來）。
+    const wasPlaying = shStopAllPlayback();
+    if (wasPlaying) shDbg('開錄前先停掉正在播放的音訊，並重抓串流');
+    const stream = await shEnsureStream(SH.forceFreshStream || wasPlaying);
     SH.forceFreshStream = false;
     const mime = SH.skipMime ? '' : shPickMime();
     SH.lastMime = mime || '瀏覽器預設';
@@ -2589,7 +2609,9 @@ function shNextStage() {
   if (SH.stage < 3) {
     if (SH.stage === 1 && SH.listens < 1) { toast('先按「原音」聽過再跟讀'); return; }
     SH.stage++;
-    shStopRec(); shClearBlob();
+    // 換階段時把還在播的音訊停掉：使用者常常沒聽完自己的錄音就按下一階段，
+    // 播放跨過階段邊界之後，就會撞上「播放中開錄 = 錄不到」那個坑。
+    shStopRec(); shClearBlob(); shStopAllPlayback();
     renderShadow();
   } else {
     shNextSentence();
@@ -2597,8 +2619,7 @@ function shNextStage() {
 }
 
 function shNextSentence() {
-  shStopRec(); shClearBlob();
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  shStopRec(); shClearBlob(); shStopAllPlayback();
   SH.done++;
   SH.idx++;
   SH.stage = 1; SH.listens = 0;
