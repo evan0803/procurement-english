@@ -1084,10 +1084,11 @@ function bumpStreak() {
 const ACCENT_KEY = 'prcmt_accent';
 
 // ── 音檔層（Neural TTS 預生成）────────────────────────────
-// 之後把例句用 Neural TTS 批次生成 mp3 並上傳後，把 enabled 改 true、
-// 找不到音檔時會自動 fallback 回瀏覽器 TTS，不會壞掉。
+// 2026-08-16 已啟用：452 句美式例句由 edge-tts（en-US-AriaNeural）預生成，
+// 放在 app/audio/us/example/。英式尚未生成，切到 UK 會自動 fallback 回瀏覽器 TTS。
+// 找不到音檔時一律 fallback，不會壞掉。
 const AUDIO_CFG = {
-  enabled: false,          // ← 音檔上傳後改 true
+  enabled: true,           // ← 音檔上傳後改 true
   baseUrl: './audio',      // ← repo 裡 app/audio/，由 GitHub Pages 免費托管
   ext: '.mp3'
 };

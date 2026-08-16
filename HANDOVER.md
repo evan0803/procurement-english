@@ -166,6 +166,13 @@ Supabase 專案 `procurement AI`（project ref `idomnpkciupehnpthmgx`）。
 
 ## 5. 待辦：音檔生成
 
+> ✅ **2026-08-16 已完成美式。** 452 句例句以 `en-US-AriaNeural`、`--spell-style off`
+> 生成，放在 `app/audio/us/example/`（13.8 MB，0 失敗），`AUDIO_CFG.enabled` 已改 true。
+> 試聽時四種縮寫念法聽不出差異——`us_dot`／`us_dash`／`us_off` 三個樣本長度完全相同，
+> Azure Neural 把 `P.O.`／`P-O`／`PO` 正規化成同一種讀法，只有 `space` 多約 0.2 秒停頓，
+> 所以選了最不動原文的 `off`。**英式尚未生成**，切到 UK 會 fallback 回瀏覽器 TTS。
+> 下面的步驟保留給日後新增詞彙後重跑（腳本冪等，只會補生成新的句子）。
+
 目前發音走瀏覽器內建引擎，語調已改善約六到七成，但**剩下三成是引擎的物理上限**。
 要突破必須改用 Neural TTS 預生成音檔——這也是跟讀訓練的基準音來源。
 
@@ -183,16 +190,15 @@ Supabase 專案 `procurement AI`（project ref `idomnpkciupehnpthmgx`）。
 # 以下是 Windows / PowerShell 寫法（macOS/Linux：python3、mv audio app/audio）
 pip install edge-tts
 
-# 1. 在複習網站首頁點「匯出詞彙庫」，把 vocabulary.json 放到 generate_tts.py 旁邊
+# 1. 匯出詞彙。網站首頁的「匯出詞彙庫」可用，但直接跑這支更快（從 Supabase 撈全表）：
+powershell -NoProfile -ExecutionPolicy Bypass -File export_vocab.ps1
+#    注意：repo 裡的 data/vocabulary.json 是 100 筆的舊種子檔，不要拿它餵腳本
 
 # 2. 先試聽（會產生 2 腔調 × 4 種縮寫念法 = 8 個樣本）
 python generate_tts.py --sample
 
-# 3. 聽完決定縮寫念法，正式生成（約 2–4 分鐘）
-python generate_tts.py --accent us --spell-style dot
-
-# 4. 把產生的 audio/ 移到 app/ 底下
-Move-Item audio app\audio
+# 3. 聽完決定縮寫念法，正式生成（約 2–4 分鐘）。--out 直接指到 app/audio 就不用再搬
+python generate_tts.py --accent us --spell-style off --out app/audio
 
 # 5. 開啟音檔層：編輯 app/index.html，把 AUDIO_CFG.enabled 改成 true
 #      const AUDIO_CFG = { enabled: true, baseUrl: './audio', ext: '.mp3' };
