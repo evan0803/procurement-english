@@ -37,6 +37,7 @@
 <div class="meter"><div id="lvl"></div></div>
 <button id="b3">③ 錄 4 秒（三種設定各試一次）</button>
 <button id="b4" class="sec">④ 播放剛才錄到的（blob: → data:）</button>
+<button id="b5">⑤ 先播聲音再錄音（找出正確的釋放方式）</button>
 
 <pre id="out">尚未開始。</pre>
 
@@ -153,6 +154,70 @@ document.getElementById('b3').onclick = async () => {
   }
   log('');
   log('（若三種都是 0 bytes，問題在 MediaRecorder 本身，不是格式）', 'warn');
+  b.disabled = false;
+};
+
+// ⑤ 這是關鍵實驗：App 與這頁最大的差別，是 App 在錄音前一定先播過聲音。
+//    iOS 的音訊工作階段一旦進入播放狀態，之後開錄可能一段資料都收不到。
+//    這裡用四種「播完之後的釋放方式」各錄一次，找出哪一種能救回來。
+const SAMPLE_MP3 = './audio/us/example/a20260624-001.mp3';
+
+function playFor(ms, el) {
+  return new Promise(async resolve => {
+    try { el.src = SAMPLE_MP3; await el.play(); } catch (e) { log('  （播放失敗：' + (e && e.name) + '）', 'warn'); }
+    setTimeout(resolve, ms);
+  });
+}
+
+document.getElementById('b5').onclick = async () => {
+  if (!stream) { log('請先按 ② 取得麥克風', 'bad'); return; }
+  const b = document.getElementById('b5'); b.disabled = true;
+  hr('先播聲音再錄音');
+  log('每一輪：播 2 秒音檔 → 用不同方式釋放 → 錄 4 秒（請說話）');
+
+  const el = new Audio();
+
+  log('');
+  log('第 1 輪：播完只 pause()');
+  await playFor(2000, el);
+  try { el.pause(); } catch (e) {}
+  await recordOnce('  結果', null, 1000);
+
+  log('');
+  log('第 2 輪：播完 pause + 清 src + load()');
+  await playFor(2000, el);
+  try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {}
+  await recordOnce('  結果', null, 1000);
+
+  log('');
+  log('第 3 輪：播完釋放後，重新取得麥克風');
+  await playFor(2000, el);
+  try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {}
+  try {
+    stream.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    log('  已重新取得麥克風', 'ok');
+  } catch (e) { log('  重新取得失敗: ' + (e && e.name), 'bad'); }
+  await recordOnce('  結果', null, 1000);
+
+  log('');
+  log('第 4 輪：改用語音合成（TTS）念一句再錄');
+  // 前一輪若把串流弄死了，這輪要自己救回來，否則會連帶失敗、看不出 TTS 的影響
+  if (!stream || !stream.getAudioTracks().some(t => t.readyState === 'live')) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); log('  （串流已失效，重新取得）', 'warn'); }
+    catch (e) { log('  重新取得失敗: ' + (e && e.name), 'bad'); }
+  }
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance('Please confirm the purchase order.');
+    speechSynthesis.speak(u);
+    await new Promise(r => setTimeout(r, 2500));
+    speechSynthesis.cancel();
+  } catch (e) { log('  TTS 失敗: ' + (e && e.name), 'warn'); }
+  await recordOnce('  結果', null, 1000);
+
+  log('');
+  log('（哪一輪有 bytes，App 就照那一輪的順序做）', 'warn');
   b.disabled = false;
 };
 
