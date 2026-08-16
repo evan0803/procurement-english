@@ -2239,7 +2239,8 @@ let SH = {
   // blob 本體要留著：iOS 播不動 blob: URL 時得靠它轉 data: URL（見 shPlayMine）
   blob: null, dataUrl: null, preferDataUrl: false,
   // 錄到空音訊時的自動退避策略（見 shToggleRec 的 onstop）
-  skipMime: false, forceFreshStream: false, lastMime: ''
+  skipMime: false, forceFreshStream: false, lastMime: '',
+  starting: false, recStartedAt: 0
 };
 
 // 抽出可供跟讀的句子（單字卡用例句；句型卡本身就是句子）
@@ -2325,11 +2326,11 @@ function renderShadow() {
 
   const recording = !!(SH.rec && SH.rec.state === 'recording');
   const bRec  = document.getElementById('sh-b-rec');
-  bRec.textContent = recording ? '⏹ 停止' : '⏺ 錄音';
+  bRec.textContent = SH.starting ? '⏳ 準備中…' : (recording ? '⏹ 停止' : '⏺ 錄音');
   bRec.className = 'sh-btn rec' + (recording ? ' live' : '');
-  document.getElementById('sh-b-mine').disabled = !SH.blobUrl || recording;
-  document.getElementById('sh-b-ab').disabled   = !SH.blobUrl || recording;
-  document.getElementById('sh-b-rec').disabled  = SH.stage === 1;
+  document.getElementById('sh-b-mine').disabled = !SH.blobUrl || recording || SH.starting;
+  document.getElementById('sh-b-ab').disabled   = !SH.blobUrl || recording || SH.starting;
+  document.getElementById('sh-b-rec').disabled  = SH.stage === 1 || SH.starting;
   document.getElementById('sh-b-stage').textContent = SH.stage < 3 ? '下一階段 →' : '完成這句 →';
 
   const hints = {
@@ -2461,11 +2462,43 @@ async function shEnsureStream(force) {
   return SH.stream;
 }
 
+// 除錯面板：網址加 ?debug=1 才出現。實機（iPhone）錄不到音訊、但獨立診斷頁
+// 怎麼錄都成功，差別只可能在 App 自己，所以把錄音當下的實況直接顯示在畫面上。
+const SH_DEBUG = /[?&]debug=1/.test(location.search);
+function shDbg(msg) {
+  if (!SH_DEBUG) return;
+  let el = document.getElementById('sh-debug');
+  if (!el) {
+    const host = document.getElementById('s-shadow');
+    if (!host) return;
+    el = document.createElement('pre');
+    el.id = 'sh-debug';
+    el.style.cssText = 'font-size:.68rem;line-height:1.4;white-space:pre-wrap;word-break:break-all;' +
+      'background:rgba(127,127,127,.14);padding:8px;border-radius:8px;margin:10px 0 0;max-height:40vh;overflow:auto';
+    host.appendChild(el);
+  }
+  const t = new Date().toISOString().slice(14, 23);
+  el.textContent += t + ' ' + msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+function shTrackInfo() {
+  if (!SH.stream || !SH.stream.getAudioTracks) return 'no-stream';
+  return SH.stream.getAudioTracks().map(t =>
+    t.readyState + (t.muted ? '/muted' : '') + (t.enabled ? '' : '/disabled')).join(',') || 'no-track';
+}
+
 async function shToggleRec() {
+  // 防重入：手機上 getUserMedia 要 1～2 秒（實測 iPhone 1467ms），這段期間按鈕
+  // 毫無反應，使用者會再按一次。沒有這道閘門就會在同一條串流上建起兩個
+  // MediaRecorder，錄出來是空的。桌機的 getUserMedia 幾乎瞬間完成，所以踩不到。
+  if (SH.starting) { shDbg('忽略重複點擊（啟動中）'); return; }
   if (SH.rec && SH.rec.state === 'recording') { shStopRec(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
     toast('此瀏覽器不支援錄音（需 HTTPS 且較新版本）'); return;
   }
+  SH.starting = true;
+  renderShadow();            // 立刻把按鈕改成「準備中」，使用者才不會重複點
   try {
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     const stream = await shEnsureStream(SH.forceFreshStream);
@@ -2473,9 +2506,19 @@ async function shToggleRec() {
     const mime = SH.skipMime ? '' : shPickMime();
     SH.lastMime = mime || '瀏覽器預設';
     SH.chunks = [];
+    shDbg('start: 軌道=' + shTrackInfo() + ' 指定格式=' + (mime || '(不指定)') +
+          ' 音訊元素=' + document.querySelectorAll('audio').length +
+          ' TTS說話中=' + (('speechSynthesis' in window) ? speechSynthesis.speaking : 'n/a'));
     SH.rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    SH.rec.ondataavailable = e => { if (e.data && e.data.size) SH.chunks.push(e.data); };
+    shDbg('recorder 建好: 實際格式=' + (SH.rec.mimeType || '(空)'));
+    SH.rec.onerror = e => shDbg('onerror: ' + ((e && e.error && e.error.name) || 'unknown'));
+    SH.rec.ondataavailable = e => {
+      shDbg('ondataavailable: ' + ((e.data && e.data.size) || 0) + ' bytes');
+      if (e.data && e.data.size) SH.chunks.push(e.data);
+    };
     SH.rec.onstop = () => {
+      shDbg('onstop: 段數=' + SH.chunks.length + ' 錄了 ' +
+            ((Date.now() - SH.recStartedAt) / 1000).toFixed(1) + ' 秒 軌道=' + shTrackInfo());
       clearTimeout(SH.recTimer);
       const type = (SH.rec && SH.rec.mimeType) || 'audio/webm';
       const blob = new Blob(SH.chunks, { type });
@@ -2493,14 +2536,19 @@ async function shToggleRec() {
     // 給 timeslice：iOS 若只在 stop 那一刻才要資料，常常整包空的；
     // 每秒切一段可以確保錄音期間就有 chunk 進來。
     SH.rec.start(1000);
+    SH.recStartedAt = Date.now();
     renderShadow();
     SH.recTimer = setTimeout(() => { if (SH.rec && SH.rec.state === 'recording') shStopRec(); }, 25000);
   } catch (e) {
     const n = e && e.name;
+    shDbg('catch: ' + (n || 'unknown') + ' — ' + ((e && e.message) || ''));
     if (n === 'NotAllowedError')       toast('麥克風權限被拒絕，請在瀏覽器設定中開啟');
     else if (n === 'NotFoundError')    toast('找不到麥克風裝置');
     else if (n === 'MicTimeoutError')  toast('取用麥克風逾時，請重新整理頁面再試', 3600);
     else                               toast('無法啟動錄音：' + (n || 'unknown'));
+  } finally {
+    SH.starting = false;
+    renderShadow();
   }
 }
 

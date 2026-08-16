@@ -381,6 +381,29 @@ describe('跟讀錄音：空音訊與失效的麥克風串流', () => {
     assert.equal(gum, 1, 'muted 的軌道被沿用了，錄出來會是空的');
   });
 
+  test('取用麥克風很慢時連按兩下，只能起一個錄音器', async () => {
+    // Bug：iPhone 的 getUserMedia 實測要 1467ms，那段期間按鈕沒有任何變化，
+    // 使用者會再按一次。舊版的防重入只看 SH.rec.state，那時錄音器還沒建好，
+    // 於是同一條串流上跑起兩個 MediaRecorder，錄出來是空的。
+    // 桌機的 getUserMedia 幾乎瞬間完成，所以只有手機會踩到。
+    const r = await run(`(async () => {
+      ${recStub}
+      window.__made = 0;
+      const Orig = window.MediaRecorder;
+      window.MediaRecorder = function (s, o) { window.__made++; return new Orig(s, o); };
+      window.MediaRecorder.isTypeSupported = () => true;
+      navigator.mediaDevices.getUserMedia = () => new Promise(res =>
+        setTimeout(() => { window.__gum++; res(window.__mkStream({})); }, 300));  // 模擬慢速
+      const p1 = shToggleRec();
+      const p2 = shToggleRec();          // 使用者在等待期間又按了一次
+      await Promise.all([p1, p2]);
+      clearTimeout(SH.recTimer);
+      return { 建立的錄音器: window.__made, 索取麥克風: window.__gum };
+    })()`);
+    assert.equal(r.建立的錄音器, 1, `同時起了 ${r.建立的錄音器} 個錄音器`);
+    assert.equal(r.索取麥克風, 1);
+  });
+
   test('軌道正常時不重抓，避免 iOS 重複跳權限', async () => {
     const gum = await run(`(async () => {
       ${recStub}
