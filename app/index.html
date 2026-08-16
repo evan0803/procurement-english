@@ -2447,7 +2447,17 @@ async function shEnsureStream(force) {
     SH.stream.getAudioTracks().some(t => t.readyState === 'live' && !t.muted);
   if (usable && !force) return SH.stream;
   if (SH.stream) { try { SH.stream.getTracks().forEach(t => t.stop()); } catch (e) {} SH.stream = null; }
-  SH.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  // iOS 實測過：重抓麥克風時 getUserMedia 可能永遠不回應，畫面就這樣靜靜卡住，
+  // 使用者看不到任何訊息。加逾時把沉默變成一句話。
+  let timer;
+  try {
+    SH.stream = await Promise.race([
+      navigator.mediaDevices.getUserMedia({ audio: true }),
+      new Promise((_, rej) => { timer = setTimeout(() => {
+        const e = new Error('getUserMedia timeout'); e.name = 'MicTimeoutError'; rej(e);
+      }, 8000); })
+    ]);
+  } finally { clearTimeout(timer); }   // 不清的話計時器會一直掛著
   return SH.stream;
 }
 
@@ -2487,9 +2497,10 @@ async function shToggleRec() {
     SH.recTimer = setTimeout(() => { if (SH.rec && SH.rec.state === 'recording') shStopRec(); }, 25000);
   } catch (e) {
     const n = e && e.name;
-    if (n === 'NotAllowedError')      toast('麥克風權限被拒絕，請在瀏覽器設定中開啟');
-    else if (n === 'NotFoundError')   toast('找不到麥克風裝置');
-    else                              toast('無法啟動錄音：' + (n || 'unknown'));
+    if (n === 'NotAllowedError')       toast('麥克風權限被拒絕，請在瀏覽器設定中開啟');
+    else if (n === 'NotFoundError')    toast('找不到麥克風裝置');
+    else if (n === 'MicTimeoutError')  toast('取用麥克風逾時，請重新整理頁面再試', 3600);
+    else                               toast('無法啟動錄音：' + (n || 'unknown'));
   }
 }
 

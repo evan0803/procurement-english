@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>麥克風診斷</title>
+<!--
+  跟讀訓練在 iPhone 上錄不到音訊（ondataavailable 一次都沒觸發）。
+  這頁不修任何東西，只負責把每一步的實際結果攤開來，讓實機自己講。
+  用完可以刪除，不影響 App。
+-->
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif;
+         margin: 0; padding: 16px 14px 60px; line-height: 1.55; max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.15rem; margin: 0 0 4px; }
+  .sub { font-size: .85rem; opacity: .7; margin-bottom: 16px; }
+  button { width: 100%; padding: 14px; font-size: 1rem; font-weight: 600; margin-bottom: 10px;
+           border: 0; border-radius: 10px; background: #3b82f6; color: #fff; }
+  button:disabled { background: #94a3b8; }
+  button.sec { background: #64748b; }
+  .meter { height: 14px; background: rgba(127,127,127,.25); border-radius: 7px; overflow: hidden; margin: 6px 0 14px; }
+  .meter div { height: 100%; width: 0%; background: #22c55e; transition: width .1s; }
+  pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; white-space: pre-wrap;
+        word-break: break-all; background: rgba(127,127,127,.12); padding: 12px; border-radius: 10px; }
+  .ok { color: #16a34a; } .bad { color: #dc2626; } .warn { color: #d97706; }
+</style>
+</head>
+<body>
+
+<h1>麥克風診斷</h1>
+<div class="sub">依序按下面三個按鈕，最後把整片文字截圖回傳即可。這頁不會修改任何資料。</div>
+
+<button id="b1">① 檢查環境</button>
+<button id="b2">② 取得麥克風 + 測音量</button>
+<div class="meter"><div id="lvl"></div></div>
+<button id="b3">③ 錄 4 秒（三種設定各試一次）</button>
+<button id="b4" class="sec">④ 播放剛才錄到的（blob: → data:）</button>
+
+<pre id="out">尚未開始。</pre>
+
+<script>
+const out = document.getElementById('out');
+let lines = [];
+function log(s, cls) { lines.push(cls ? '<span class="' + cls + '">' + s + '</span>' : s); out.innerHTML = lines.join('\n'); }
+function hr(t) { log(''); log('── ' + t + ' ' + '─'.repeat(Math.max(0, 26 - t.length))); }
+
+let stream = null, lastBlob = null, ctx = null;
+
+document.getElementById('b1').onclick = () => {
+  lines = []; hr('環境');
+  const nav = navigator;
+  log('UA: ' + nav.userAgent);
+  const standalone = (nav.standalone === true) ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  log('顯示模式: ' + (standalone ? '主畫面 App（standalone）' : '一般瀏覽器分頁'), standalone ? 'warn' : 'ok');
+  log('安全連線(isSecureContext): ' + window.isSecureContext, window.isSecureContext ? 'ok' : 'bad');
+  log('protocol: ' + location.protocol);
+  log('mediaDevices: ' + (nav.mediaDevices ? '有' : '沒有'), nav.mediaDevices ? 'ok' : 'bad');
+  log('getUserMedia: ' + (nav.mediaDevices && nav.mediaDevices.getUserMedia ? '有' : '沒有'),
+      (nav.mediaDevices && nav.mediaDevices.getUserMedia) ? 'ok' : 'bad');
+  log('MediaRecorder: ' + (window.MediaRecorder ? '有' : '沒有'), window.MediaRecorder ? 'ok' : 'bad');
+  if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+    ['audio/mp4', 'audio/aac', 'audio/webm', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus']
+      .forEach(m => log('  isTypeSupported(' + m + ') = ' + MediaRecorder.isTypeSupported(m)));
+  }
+  log('AudioContext: ' + (window.AudioContext || window.webkitAudioContext ? '有' : '沒有'));
+};
+
+document.getElementById('b2').onclick = async () => {
+  hr('取得麥克風');
+  try {
+    const t0 = Date.now();
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    log('getUserMedia 成功（' + (Date.now() - t0) + ' ms）', 'ok');
+    stream.getAudioTracks().forEach((t, i) => {
+      log('  軌道' + i + ': label=' + (t.label || '(空)'));
+      log('    readyState=' + t.readyState + '  muted=' + t.muted + '  enabled=' + t.enabled,
+          (t.readyState === 'live' && !t.muted) ? 'ok' : 'bad');
+      try { const s = t.getSettings ? t.getSettings() : {}; log('    settings=' + JSON.stringify(s)); } catch (e) {}
+    });
+
+    // 即時音量：這一步能分辨「麥克風沒進聲音」還是「MediaRecorder 壞掉」
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    if (ctx.state === 'suspended') { await ctx.resume(); log('AudioContext 原本是 suspended，已 resume', 'warn'); }
+    log('AudioContext.state = ' + ctx.state, ctx.state === 'running' ? 'ok' : 'bad');
+    const src = ctx.createMediaStreamSource(stream);
+    const an = ctx.createAnalyser(); an.fftSize = 512;
+    src.connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    let peak = 0, ticks = 0;
+    const bar = document.getElementById('lvl');
+    const timer = setInterval(() => {
+      an.getByteTimeDomainData(buf);
+      let m = 0;
+      for (let i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
+      peak = Math.max(peak, m); ticks++;
+      bar.style.width = Math.min(100, m / 64 * 100) + '%';
+      if (ticks > 60) {   // 約 6 秒
+        clearInterval(timer);
+        log('6 秒內偵測到的最大音量(0-128): ' + peak, peak > 3 ? 'ok' : 'bad');
+        log(peak > 3 ? '→ 麥克風有進聲音' : '→ 麥克風完全沒進聲音（權限給了但沒資料）', peak > 3 ? 'ok' : 'bad');
+      }
+    }, 100);
+    log('請對著手機說話 6 秒，觀察上面的綠色音量條…', 'warn');
+  } catch (e) {
+    log('getUserMedia 失敗: ' + (e && e.name) + ' — ' + (e && e.message), 'bad');
+  }
+};
+
+function recordOnce(label, opts, timeslice) {
+  return new Promise(resolve => {
+    let rec, chunks = [];
+    try {
+      rec = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+    } catch (e) {
+      log(label + ' → 建立失敗: ' + (e && e.name) + ' ' + (e && e.message), 'bad');
+      return resolve(null);
+    }
+    rec.ondataavailable = e => { if (e.data) chunks.push(e.data); };
+    rec.onerror = e => log(label + ' → onerror: ' + (e && e.error && e.error.name), 'bad');
+    rec.onstop = () => {
+      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' });
+      const okk = blob.size > 0;
+      log(label, okk ? 'ok' : 'bad');
+      log('  實際格式=' + (rec.mimeType || '(空)') + '  段數=' + chunks.length + '  大小=' + blob.size + ' bytes',
+          okk ? 'ok' : 'bad');
+      if (okk) lastBlob = blob;
+      resolve(blob);
+    };
+    try {
+      if (timeslice) rec.start(timeslice); else rec.start();
+    } catch (e) {
+      log(label + ' → start 失敗: ' + (e && e.name), 'bad'); return resolve(null);
+    }
+    setTimeout(() => { try { rec.stop(); } catch (e) { log(label + ' → stop 失敗: ' + e.name, 'bad'); resolve(null); } }, 4000);
+  });
+}
+
+document.getElementById('b3').onclick = async () => {
+  if (!stream) { log('請先按 ② 取得麥克風', 'bad'); return; }
+  const b = document.getElementById('b3'); b.disabled = true;
+  hr('錄音（每種 4 秒，請持續說話）');
+  log('A：不指定格式 + 1 秒 timeslice …');
+  await recordOnce('A：不指定格式 + timeslice', null, 1000);
+  log('B：不指定格式，停止時才取資料 …');
+  await recordOnce('B：不指定格式，無 timeslice', null, 0);
+  if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/mp4')) {
+    log('C：明寫 audio/mp4 …');
+    await recordOnce('C：明寫 audio/mp4', { mimeType: 'audio/mp4' }, 1000);
+  }
+  log('');
+  log('（若三種都是 0 bytes，問題在 MediaRecorder 本身，不是格式）', 'warn');
+  b.disabled = false;
+};
+
+document.getElementById('b4').onclick = async () => {
+  hr('播放');
+  if (!lastBlob) { log('沒有可播放的錄音（前面都是 0 bytes）', 'bad'); return; }
+  log('blob 大小=' + lastBlob.size + '  type=' + lastBlob.type);
+  const a = new Audio();
+  const url = URL.createObjectURL(lastBlob);
+  try {
+    a.src = url; await a.play();
+    log('blob: URL 播放成功', 'ok');
+  } catch (e) {
+    log('blob: URL 播放失敗: ' + (e && e.name), 'bad');
+    try {
+      const d = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(lastBlob); });
+      a.src = d; await a.play();
+      log('data: URL 播放成功（長度 ' + d.length + '）', 'ok');
+    } catch (e2) {
+      log('data: URL 也失敗: ' + (e2 && e2.name), 'bad');
+    }
+  }
+};
+</script>
+</body>
+</html>
