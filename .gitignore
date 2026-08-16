@@ -1,0 +1,15 @@
+# 測試相依（jsdom）。這個 repo 同時是 GitHub Pages 的網站根，
+# node_modules 進版本庫會被一起發佈，務必排除。
+node_modules/
+
+# generate_tts.py 讀的是從網站「匯出詞彙庫」下載的暫存檔，
+# 詞彙的真相源是 Supabase，資料庫快照另存於 data/vocabulary.json。
+/vocabulary.json
+
+# 試聽樣本（--sample 產生），只供人耳挑選縮寫念法，不進版本庫。
+# 注意：正式音檔 app/audio/ 必須 commit，GitHub Pages 才託管得到。
+audio/_sample/
+app/audio/_sample/
+
+Thumbs.db
+.DS_Store

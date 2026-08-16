@@ -1,6 +1,6 @@
 // ══ 採購英文複習 App — Service Worker ═══════════════════════════════════════
 // 目的：手機加到主畫面後可離線開啟外殼（shell），且不干擾 Supabase 資料存取。
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE_NAME = 'prcmt-shell-' + VERSION;
 
 const SHELL_FILES = [
@@ -57,11 +57,16 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 同網域靜態資源（manifest、icons…）：cache-first，快取沒有才發網路請求並補快取。
+  // 同網域靜態資源（manifest、icons、之後的 audio/*.mp3…）：cache-first，
+  // 快取沒有才發網路請求並補快取。
+  // 只快取成功的回應：音檔尚未生成時 ./audio/*.mp3 會回 404，若把 404 也存進
+  // 快取，之後真的放上音檔仍會一直吃到舊的 404，直到 CACHE_NAME 版本號變動。
   event.respondWith(
     caches.match(req).then(cached => cached || fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+      }
       return res;
     }))
   );

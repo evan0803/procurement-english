@@ -156,6 +156,79 @@
     .btn-good  { background: var(--accent); color: #fff; flex-direction: column; padding: 12px 6px; font-size: .82rem; }
     .btn-easy  { background: var(--green);  color: #fff; flex-direction: column; padding: 12px 6px; font-size: .82rem; }
     .btn-sub { font-size: .67rem; opacity: .85; margin-top: 2px; font-weight: 400; }
+    /* ── 出題方式（克漏字 / 產出）── */
+    .qmode-chip {
+      display: inline-block; font-size: .6rem; letter-spacing: .04em; font-weight: 700;
+      padding: 2px 8px; border-radius: 8px; margin-left: 6px; vertical-align: middle;
+      background: rgba(139,92,246,.12); color: var(--purple);
+    }
+    .leech-chip { background: rgba(239,68,68,.13); color: var(--red); }
+    .cloze-sentence { font-size: 1.02rem; line-height: 1.85; font-weight: 600; text-align: left; }
+    .cloze-blank {
+      display: inline-block; min-width: 76px; border-bottom: 2.5px solid var(--purple);
+      color: var(--purple); font-weight: 700; text-align: center; margin: 0 3px;
+    }
+    .cloze-count { font-size: .68rem; color: var(--muted); font-weight: 500; margin-left: 4px; }
+    .prod-zh { font-size: 1.12rem; line-height: 1.6; font-weight: 700; }
+    .prod-hint {
+      font-size: .82rem; color: var(--muted); margin-top: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em;
+    }
+    .cloze-answer {
+      background: rgba(139,92,246,.18); color: var(--purple); font-weight: 700;
+      border-radius: 4px; padding: 1px 4px; box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    .fc-colloc {
+      margin-top: 10px; padding: 8px 11px; border-radius: 9px;
+      background: rgba(139,92,246,.08); border-left: 3px solid var(--purple);
+      font-size: .84rem; color: var(--text); text-align: left; line-height: 1.5;
+    }
+    .fc-colloc b { color: var(--purple); font-size: .66rem; display: block; margin-bottom: 2px; letter-spacing: .05em; }
+    /* ── Shadowing ── */
+    .sh-stagebar { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-bottom: 14px; }
+    .sh-stage {
+      text-align: center; padding: 7px 4px; border-radius: 9px;
+      background: var(--card); border: 1px solid var(--border);
+      font-size: .68rem; color: var(--muted); line-height: 1.35;
+    }
+    .sh-stage.on { border-color: var(--purple); color: var(--purple); font-weight: 700; }
+    .sh-stage.done { border-color: var(--green); color: var(--green); }
+    .sh-stage b { display: block; font-size: .82rem; }
+    .sh-sentence {
+      background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 22px 18px; margin-bottom: 12px; min-height: 108px;
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .sh-en { font-size: 1.04rem; line-height: 1.65; font-weight: 600; }
+    .sh-en.masked { filter: blur(7px); user-select: none; }
+    .sh-zh { font-size: .8rem; color: var(--muted); margin-top: 9px; line-height: 1.5; }
+    .sh-src { font-size: .66rem; color: var(--accent); margin-bottom: 8px; letter-spacing: .03em; }
+    .sh-btns { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 10px; }
+    .sh-btn {
+      font-family: inherit; font-size: .78rem; font-weight: 600; padding: 13px 4px;
+      border: none; border-radius: 10px; cursor: pointer; color: #fff;
+      background: var(--accent); line-height: 1.3;
+    }
+    .sh-btn[disabled] { opacity: .35; cursor: default; }
+    .sh-btn.rec { background: var(--red); }
+    .sh-btn.rec.live { animation: shpulse 1s ease-in-out infinite; }
+    .sh-btn.mine { background: var(--purple); }
+    .sh-btn.ab { background: var(--green); }
+    @keyframes shpulse { 0%,100% { opacity: 1 } 50% { opacity: .55 } }
+    .sh-hint { font-size: .72rem; color: var(--muted); line-height: 1.6; margin-bottom: 12px; text-align: center; }
+    .sh-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sh-opt-label { font-size: .72rem; color: var(--muted); margin: 12px 0 6px; }
+    .sh-note { font-size: .7rem; color: var(--muted); line-height: 1.7; margin-top: 14px; }
+    .accent-row { display: flex; justify-content: flex-end; margin: 6px 0 2px; }
+    .accent-chip {
+      font-family: inherit; font-size: .66rem; letter-spacing: .02em;
+      color: var(--muted); background: var(--card);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 3px 10px; cursor: pointer;
+      transition: color .2s ease, border-color .2s ease;
+    }
+    .accent-chip:active { color: var(--accent); border-color: var(--accent); }
     .interval-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; text-align: center; margin-bottom: 14px; }
     .interval-row span { font-size: .67rem; color: var(--muted); }
     .key-hint { text-align: center; font-size: .7rem; color: var(--border); margin-bottom: 6px; }
@@ -242,7 +315,21 @@
     .today-stats-row { font-size: .8rem; color: var(--muted); margin-top: 10px; }
     .today-stats-tomorrow { font-size: .74rem; color: var(--muted); margin-top: 3px; }
 
+    /* ── 複習進度比例（依類別，寬鬆版：出現過就算）── */
+    .type-progress-row:empty { margin-top: 0 !important; }
+    .tp-item { margin-bottom: 8px; }
+    .tp-item:last-child { margin-bottom: 0; }
+    .tp-item-top { display: flex; justify-content: space-between; font-size: .76rem; color: var(--muted); margin-bottom: 3px; }
+    .tp-item-label { font-weight: 600; color: var(--text); }
+    .tp-bar-track { background: var(--border); border-radius: 3px; height: 4px; overflow: hidden; }
+    .tp-bar-fill { background: var(--purple); height: 100%; border-radius: 3px; transition: width .35s ease; }
+
     /* ── 弱點特訓（功能 3）── */
+    .quality-row:not(:empty) { margin-top: 12px; }
+    .q-line { display: flex; align-items: baseline; gap: 9px; }
+    .q-num { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+    .q-lbl { font-size: .76rem; color: var(--text); font-weight: 600; }
+    .q-lbl i { display: block; font-style: normal; font-size: .68rem; color: var(--muted); font-weight: 400; margin-top: 2px; line-height: 1.5; }
     .weakest-training-row { margin-top: 12px; }
     .weakest-training-row:empty { margin-top: 0; }
     .weakest-btn { font-size: .78rem; padding: 7px 12px; }
@@ -314,15 +401,31 @@
     <div class="catchup-status-wrap" id="home-status-msg"></div>
     <div class="today-stats-row" id="today-stats-row"></div>
     <div class="today-stats-tomorrow" id="due-tomorrow-row"></div>
+    <div class="quality-row" id="quality-row"></div>
     <div class="weakest-training-row" id="weakest-training-row"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-label">出題方式</div>
+    <div class="pill-row" id="h-qmode"></div>
+    <div style="font-size:.7rem;color:var(--muted);line-height:1.6;margin-top:6px" id="h-qmode-note"></div>
   </div>
 
   <div class="panel">
     <div class="panel-label">篩選分類（不選 = 全部）</div>
     <div class="pill-row" id="h-filters"><span style="font-size:.78rem;color:var(--muted)">匯入或新增詞彙後可篩選</span></div>
+
+    <div class="panel-label" style="margin-top:14px">篩選匯入日期（不選 = 全部・選了會直接放行新字，不受關卡鎖定限制）</div>
+    <div class="pill-row" id="h-date-filters"><span style="font-size:.78rem;color:var(--muted)">匯入或新增詞彙後可篩選</span></div>
+
+    <div class="panel-label" style="margin-top:14px">篩選類別（不選 = 全部・可複選）</div>
+    <div class="pill-row" id="h-type-filters"><span style="font-size:.78rem;color:var(--muted)">匯入或新增詞彙後可篩選</span></div>
+
+    <div class="type-progress-row" id="type-progress-row" style="margin-top:14px"></div>
   </div>
 
   <button class="btn btn-primary btn-block" id="h-start" onclick="startStudy()">開始複習</button>
+  <button class="btn btn-block" style="background:var(--purple);color:#fff;margin-bottom:10px" onclick="openShadow()">🗣 跟讀訓練 Shadowing</button>
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
     <div class="import-area" style="margin-bottom:0" onclick="document.getElementById('file-input').click()">
@@ -347,10 +450,13 @@
 
   <div class="progress-label" id="prog-label"></div>
   <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+  <div class="accent-row">
+    <button class="accent-chip" id="accent-chip" onclick="toggleAccent()">US 美式</button>
+  </div>
 
   <!-- Flashcard -->
   <div class="fc-wrap" id="fc" onclick="handleFcClick(event)">
-    <div class="fc-type-badge" id="fc-type-badge"></div>
+    <div class="fc-type-badge" id="fc-type-badge"></div><span class="qmode-chip" id="fc-mode-chip" style="display:none"></span><span class="qmode-chip leech-chip" id="fc-leech-chip" style="display:none"></span>
     <button class="fc-speaker" id="fc-spk-front" onclick="event.stopPropagation();speakFront()" title="朗讀">🔊</button>
 
     <!-- Front content -->
@@ -367,7 +473,8 @@
       <div class="fc-zh" id="fc-zh"></div>
       <div class="fc-phonetic" id="fc-phonetic" style="display:none"></div>
       <div class="fc-def-en" id="fc-def-en" style="display:none"></div>
-      <div class="fc-example-row" id="fc-ex-row" style="display:none">
+      <div class="fc-colloc" id="fc-colloc" style="display:none"></div>
+        <div class="fc-example-row" id="fc-ex-row" style="display:none">
         <div>
           <div class="fc-example-text" id="fc-ex-text"></div>
           <div class="fc-example-zh" id="fc-ex-zh" style="display:none"></div>
@@ -408,6 +515,82 @@
 
 
 <!-- ══ BROWSE ═════════════════════════════════════════════════════════════ -->
+<!-- ══ SHADOWING ═══════════════════════════════════════════ -->
+<div id="s-shadow" class="screen">
+  <button class="back-btn" onclick="go('s-home')">← 返回首頁</button>
+
+  <!-- setup -->
+  <div id="sh-setup">
+    <div class="panel">
+      <div class="panel-label">跟讀訓練（不影響複習排程）</div>
+      <div class="sh-note" style="margin-top:2px">
+        跟讀練的是發音動作與句子韻律，與間隔重複是兩套不同的機制，
+        因此本模式<b>不會動到 SM-2 間隔、也不計入待複習數</b>。建議每日 5–10 分鐘。
+      </div>
+
+      <div class="sh-opt-label">句子來源</div>
+      <div class="pill-row" id="sh-src-pills"></div>
+
+      <div class="sh-opt-label">本次句數</div>
+      <div class="pill-row" id="sh-count-pills"></div>
+
+      <div class="sh-note" id="sh-pool-info"></div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="startShadow()">開始跟讀</button>
+  </div>
+
+  <!-- practice -->
+  <div id="sh-practice" style="display:none">
+    <div class="progress-label" id="sh-prog-label"></div>
+    <div class="progress-track"><div class="progress-fill" id="sh-prog-fill" style="width:0%"></div></div>
+
+    <div class="sh-stagebar" style="margin-top:12px">
+      <div class="sh-stage" id="sh-st1"><b>① 聆聽</b>先聽兩遍</div>
+      <div class="sh-stage" id="sh-st2"><b>② 跟讀</b>看文字</div>
+      <div class="sh-stage" id="sh-st3"><b>③ 盲跟</b>不看文字</div>
+    </div>
+
+    <div class="sh-sentence">
+      <div class="sh-src" id="sh-src"></div>
+      <div class="sh-en" id="sh-en"></div>
+      <div class="sh-zh" id="sh-zh"></div>
+    </div>
+
+    <div class="sh-hint" id="sh-hint"></div>
+
+    <div class="sh-btns">
+      <button class="sh-btn"      id="sh-b-play" onclick="shPlayOriginal()">🔊 原音</button>
+      <button class="sh-btn rec"  id="sh-b-rec"  onclick="shToggleRec()">⏺ 錄音</button>
+      <button class="sh-btn mine" id="sh-b-mine" onclick="shPlayMine()">▶ 我的</button>
+    </div>
+    <div class="sh-btns" style="grid-template-columns:1fr">
+      <button class="sh-btn ab" id="sh-b-ab" onclick="shPlayAB()">⇄ 對照播放（原音 → 我的）</button>
+    </div>
+
+    <div class="sh-nav">
+      <button class="btn btn-ghost" onclick="shNextStage()"  id="sh-b-stage">下一階段 →</button>
+      <button class="btn btn-ghost" onclick="shNextSentence()">下一句 ⏭</button>
+    </div>
+
+    <div class="sh-note">
+      ① 先聽兩遍，只聽不跟。② 看著文字同步跟念（chorus reading）。
+      ③ 文字遮蔽，聽到哪跟到哪（true shadowing）。
+      錄完按「對照播放」——聽出落差才是跟讀真正有效的地方。
+    </div>
+  </div>
+
+  <!-- done -->
+  <div id="sh-done" style="display:none">
+    <div class="panel" style="text-align:center;padding:28px 18px">
+      <div style="font-size:2rem;margin-bottom:8px">🎉</div>
+      <div style="font-weight:700;margin-bottom:6px" id="sh-done-title"></div>
+      <div class="sh-note" id="sh-done-sub"></div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="openShadow()">再來一輪</button>
+    <button class="btn btn-ghost btn-block" onclick="go('s-home')">回首頁</button>
+  </div>
+</div>
+
 <div id="s-browse" class="screen">
   <button class="back-btn" onclick="go('s-home')">← 返回首頁</button>
   <h2 style="font-size:1.05rem;margin-bottom:14px">詞彙庫</h2>
@@ -515,6 +698,54 @@ function saveSm2Cache() {
   try { localStorage.setItem(SM2_KEY, JSON.stringify(sm2Cache)); } catch {}
 }
 
+// ══ 離線快取與待同步佇列 ═════════════════════════════════
+// 問題：原本載入時是 progMap[id] || sm2Cache[id]，伺服器無條件優先。
+// 離線時評的分存在本機，下次上線同步會被舊的伺服器值蓋掉——無聲無息地不見。
+// 修法：未同步成功的 id 記在 pending，載入時以本機為準並重推。
+const VOCAB_KEY   = 'prcmt_vocab_v1';
+const PENDING_KEY = 'prcmt_pending_v1';
+
+function loadPending() {
+  try { return JSON.parse(localStorage.getItem(PENDING_KEY)) || {}; } catch (e) { return {}; }
+}
+function savePending(o) {
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify(o)); } catch (e) {}
+}
+function markPending(id) { const p = loadPending(); p[id] = 1; savePending(p); }
+function clearPending(id) { const p = loadPending(); delete p[id]; savePending(p); }
+function pendingCount() { return Object.keys(loadPending()).length; }
+
+function cacheVocab(rows) {
+  try { localStorage.setItem(VOCAB_KEY, JSON.stringify(rows)); } catch (e) {}
+}
+function readVocabCache() {
+  try { return JSON.parse(localStorage.getItem(VOCAB_KEY)) || null; } catch (e) { return null; }
+}
+
+// 重新上線時把積欠的進度推回雲端
+async function flushPending() {
+  const ids = Object.keys(loadPending());
+  if (!ids.length || !DB.loaded) return;
+  let ok = 0;
+  for (const id of ids) {
+    const card = DB.cards.find(c => c.id === id);
+    if (!card) { clearPending(id); continue; }
+    try { await upsertSm2(card, true); ok++; } catch (e) { break; }
+  }
+  if (ok) {
+    const left = pendingCount();
+    setSyncStatus(left ? '⬆️ 已補傳 ' + ok + ' 筆，尚餘 ' + left
+                       : '✅ 離線進度已全數補傳');
+    refreshHome();
+  }
+}
+if (typeof window !== 'undefined') window.addEventListener('online', () => flushPending());
+
+function setSyncStatus(t) {
+  const el = document.getElementById('sync-status');
+  if (el) el.textContent = t;
+}
+
 // ══ Supabase REST helper ══════════════════════════════════════════════════
 async function sb(path, opts = {}) {
   const res = await fetch(SB_URL + '/rest/v1/' + path, {
@@ -537,30 +768,53 @@ async function loadData() {
   try {
     const [vocab, progress] = await Promise.all([
       sb('vocabulary?select=*&order=id'),
-      sb('study_progress?user_id=eq.' + USER_ID + '&select=vocabulary_id,ease_factor,interval_days,repetitions,next_review').catch(() => []),
+      sb('study_progress?user_id=eq.' + USER_ID + '&select=vocabulary_id,ease_factor,interval_days,repetitions,next_review,lapses,total_reviews').catch(() => []),
       fetchTodayStatsRemote()
     ]);
     const progMap = {};
     progress.forEach(p => {
-      progMap[p.vocabulary_id] = { ef: p.ease_factor, interval: p.interval_days, reps: p.repetitions, next: p.next_review };
+      progMap[p.vocabulary_id] = { ef: p.ease_factor, interval: p.interval_days, reps: p.repetitions, next: p.next_review,
+                                   lapses: p.lapses || 0, reviews: p.total_reviews || 0 };
     });
-    DB.cards = vocab.map(v => ({ ...v, sm2: progMap[v.id] || sm2Cache[v.id] || defSm2() }));
+    const pending = loadPending();
+    DB.cards = vocab.map(v => {
+      const remote = progMap[v.id], local = sm2Cache[v.id];
+      // 本機還沒推上去，或本機評分次數比雲端多，都代表本機才是新的。
+      const preferLocal = local && (pending[v.id] ||
+        (local.reviews || 0) > ((remote && remote.reviews) || 0));
+      return { ...v, sm2: preferLocal ? local : (remote || local || defSm2()) };
+    });
     DB.loaded = true;
+    invalidateClozeCache();
     DB.cards.forEach(c => { sm2Cache[c.id] = c.sm2; });
     saveSm2Cache();
+    cacheVocab(vocab);
     const now = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
     el.textContent = '✅ 已同步 ' + vocab.length + ' 筆詞彙 · ' + now;
     refreshHome();
+    flushPending();
   } catch (e) {
-    el.textContent = '⚠️ 無法連線，請確認網路';
     console.error('Supabase load error:', e);
+    // 離線：改用本機快取，讓複習照常進行（通勤、飛航模式用得到）
+    const cached = readVocabCache();
+    if (cached && cached.length) {
+      DB.cards = cached.map(v => ({ ...v, sm2: sm2Cache[v.id] || defSm2() }));
+      DB.loaded = true;
+      const n = pendingCount();
+      el.textContent = '📴 離線模式・' + cached.length + ' 筆快取' +
+                       (n ? '・' + n + ' 筆待上傳' : '');
+      refreshHome();
+    } else {
+      el.textContent = '⚠️ 無法連線，且本機尚無快取';
+    }
   }
 }
 
 // ══ Supabase: Save SM-2 (async, non-blocking) ════════════════════════════
-async function upsertSm2(card) {
+async function upsertSm2(card, isRetry) {
   sm2Cache[card.id] = card.sm2;
   saveSm2Cache();
+  markPending(card.id);          // 先記欠，推成功再銷
   try {
     await sb('study_progress', {
       method: 'POST',
@@ -569,49 +823,91 @@ async function upsertSm2(card) {
         vocabulary_id: card.id, user_id: USER_ID,
         ease_factor: card.sm2.ef, interval_days: card.sm2.interval,
         repetitions: card.sm2.reps, next_review: card.sm2.next || todayStr(),
+        lapses: card.sm2.lapses || 0, total_reviews: card.sm2.reviews || 0,
         last_reviewed: new Date().toISOString(), updated_at: new Date().toISOString()
       })
     });
-  } catch (e) { console.warn('SM-2 cloud sync failed (cached locally)'); }
+    clearPending(card.id);
+  } catch (e) {
+    console.warn('SM-2 cloud sync failed (kept locally, will retry)');
+    if (isRetry) throw e;        // 讓 flushPending 知道要停下來
+  }
 }
 
 // ══ SM-2 ═════════════════════════════════════════════════════════════════
 
 function sm2(c, q) {
-  if (q <= 2) {
+  // 評分語意（已修正）：
+  //   1 再複習 = 想不起來        → 失敗，reps 歸零、EF 扥0.2、當天重來
+  //   2 困難   = 想起來了但吃力  → 通過，reps 照加、間隔只×1.2、EF 扥0.15
+  //   4 良好   = 順利想起       → 通過，標準 SM-2 間隔、EF 不變
+  //   5 輕鬆   = 不用想就知道    → 通過，間隔×1.3、EF 加0.1
+  // 舊版把「困難」當失敗，導致吃力但記得的卡永遠升不上去；
+  // 且 EF 只寫在成功分支、q=4 的修正量又剛好是 0，所以 EF 只漲不跌。
+  c.sm2.reviews = (c.sm2.reviews || 0) + 1;
+  c.sm2.lastQ = q;
+
+  if (q <= 1) {
+    c.sm2.lapses = (c.sm2.lapses || 0) + 1;
     c.sm2.reps = 0;
-    c.sm2.interval = q === 2 ? 1 : 0;
+    c.sm2.interval = 0;                                       // 當天重來
+    c.sm2.ef = Math.max(1.3, c.sm2.ef - 0.2);
   } else {
     const r = c.sm2.reps;
-    if (r === 0)      c.sm2.interval = 1;
-    else if (r === 1) c.sm2.interval = 6;
-    else              c.sm2.interval = Math.round(c.sm2.interval * c.sm2.ef);
-    if (q === 5)      c.sm2.interval = Math.round(c.sm2.interval * 1.3);
+    if (q === 2) {
+      // \u00d71.2 \u5728\u77ed\u9593\u9694\u6642\u6703\u88ab round \u5403\u6389\uff081\u00d71.2\u21921\uff09\uff0c\u5c0e\u81f4\u5361\u6c38\u9060\u56de\u4e0d\u4e86\u982d\u3002
+      // \u81f3\u5c11\u4fdd\u8b49 +1 \u5929\uff0c\u624d\u80fd\u6162\u6162\u722c\u51fa\u4f86\uff1a1\u21922\u21923\u21924\u21925\u21926\u21927\u21929\u2026
+      const grown = Math.round(c.sm2.interval * 1.2);
+      c.sm2.interval = (r === 0) ? 1 : Math.max(c.sm2.interval + 1, grown);
+      c.sm2.ef = Math.max(1.3, c.sm2.ef - 0.15);
+    } else {
+      if (r === 0)      c.sm2.interval = 1;
+      else if (r === 1) c.sm2.interval = 6;
+      else              c.sm2.interval = Math.round(c.sm2.interval * c.sm2.ef);
+      if (q >= 5) {
+        c.sm2.interval = Math.round(c.sm2.interval * 1.3);
+        c.sm2.ef = Math.min(3.0, c.sm2.ef + 0.1);
+      }
+    }
     c.sm2.reps++;
-    c.sm2.ef = Math.max(1.3, c.sm2.ef + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
   }
+
   const next = new Date();
-  next.setDate(next.getDate() + Math.max(1, c.sm2.interval));
-  c.sm2.next = next.toISOString().slice(0, 10);
+  next.setDate(next.getDate() + Math.max(0, c.sm2.interval));  // interval 0 → 今天再來
+  c.sm2.next = localDateStr(next);
   return c;
 }
-
 function previewDays(c, q) {
   const t = JSON.parse(JSON.stringify(c));
   sm2(t, q);
   const d = t.sm2.interval;
-  if (!d || d <= 0) return '<1天';
+  if (!d || d <= 0) return '當天再來';
   if (d === 1) return '明天';
   if (d < 7)  return d + '天';
   if (d < 30) return Math.round(d / 7) + '週';
   return Math.round(d / 30) + '個月';
 }
 
-function todayStr() { return new Date().toISOString().slice(0, 10); }
+// ══ 日期（本地曆日，非 UTC）═════════════════════════════
+// toISOString() 回的是 UTC。台北（UTC+8）午夜到早上 8 點之間，
+// 它會回傳「昨天」——連續天數、今日統計、到期判斷全部會差一天。
+// 改用裝置本地的年/月/日，與使用者看到的日曆一致。
+function localDateStr(d) {
+  const t = d || new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+}
+function todayStr() { return localDateStr(); }
 function isNew(c)   { return !c.sm2?.next; }
 function isDue(c)   { return c.sm2?.next && c.sm2.next <= todayStr(); }
 function isDueOrNew(c) { return isNew(c) || isDue(c); }
-function defSm2()   { return { reps: 0, interval: 0, ef: 2.5, next: null }; }
+function defSm2()   { return { reps: 0, interval: 0, ef: 2.5, next: null, lapses: 0, reviews: 0, lastQ: null }; }
+
+// 從 created_at 取出匯入日期（YYYY-MM-DD）。手動新增、尚未同步的卡片沒有
+// created_at，回傳空字串，不會落入任何日期篩選 pill。
+function importDateOf(c) {
+  return (c.created_at || '').slice(0, 10);
+}
 
 // ══ Stage system (10-word gating) ═══════════════════════════════════════════
 const STAGE_SIZE = 10;
@@ -620,7 +916,14 @@ const GRADUATE_REPS = 2;
 const STAGE_CLEARED_KEY = 'prcmt_stage_cleared_v1';
 const STREAK_KEY = 'prcmt_streak_v1';
 
-function isGraduated(c) { return (c.sm2?.reps || 0) >= GRADUATE_REPS; }
+// 過關門檻：除了連續通過兩次，最近一次還得是「良好」以上。
+// 否則兩次「困難」就能解鎖下一關，等於在還沒記牢的情況下放新字進來。
+// lastQ 是本機欄位；換裝置同步後為 null，此時不阻擋（維持舊行為）。
+function isGraduated(c) {
+  const s = c.sm2 || {};
+  if ((s.reps || 0) < GRADUATE_REPS) return false;
+  return (s.lastQ == null) || (s.lastQ >= 4);
+}
 
 // Sort by (created_at asc, id asc). Cards without created_at (this-session
 // manual additions not yet synced to Supabase) sort to the very end, so they
@@ -654,19 +957,34 @@ function getCurrentStageIndex(stages) {
 
 // Pure queue builder — no DOM / localStorage / network access, so it can be
 // unit-tested directly with plain mock data (see scratchpad stage-logic test).
-// opts: { cats: string[] (category filter, [] = all), clearedToday: boolean, catchUp: boolean }
+// opts: {
+//   cats: string[]  (category/topic filter, [] = all)
+//   dates: string[] (import-date filter, YYYY-MM-DD, [] = all)
+//   types: string[] (word/phrase/sentence_pattern/grammar_note filter, [] = all)
+//   clearedToday: boolean, catchUp: boolean
+// }
 // catchUp=true surfaces the current stage's learned-but-ungraduated, not-yet-due cards
 // as an "ahead review" tail on the due queue, so a stage can graduate the same day.
+// dates/types 篩選一旦啟用（非空陣列），視為使用者主動指定範圍，新字直接從篩選
+// 結果放行，不受目前關卡鎖定（curIdx）與「今日已過關」節流限制——cats 篩選則沿用
+// 原本行為（仍受關卡鎖定），維持既有每日步調的預設體驗。
 // Returns { due, newCards, dueTotal, curIdx, stageCount, stages, aheadCount }
 function computeQueues(cards, opts = {}) {
   const cats = opts.cats || [];
+  const dates = opts.dates || [];
+  const types = opts.types || [];
   const clearedToday = !!opts.clearedToday;
   const catchUp = !!opts.catchUp;
+  const bypassStageGate = dates.length > 0 || types.length > 0;
 
   const stages = getStages(cards);
   const curIdx = getCurrentStageIndex(stages);
 
-  const pool = cats.length ? cards.filter(c => cats.includes(c.category)) : cards;
+  const pool = cards.filter(c =>
+    (!cats.length  || cats.includes(c.category)) &&
+    (!dates.length || dates.includes(importDateOf(c))) &&
+    (!types.length || types.includes(c.type))
+  );
   const poolIds = new Set(pool.map(c => c.id));
 
   const dueAll = pool.filter(isDue).sort((a, b) => {
@@ -686,8 +1004,12 @@ function computeQueues(cards, opts = {}) {
   }
 
   let newCards = [];
-  if (curIdx >= 0 && dueAll.length <= DAILY_DUE_CAP && !clearedToday) {
-    newCards = stages[curIdx].filter(c => poolIds.has(c.id) && isNew(c)).slice(0, STAGE_SIZE);
+  if (dueAll.length <= DAILY_DUE_CAP) {
+    if (bypassStageGate) {
+      newCards = pool.filter(isNew).slice(0, STAGE_SIZE);
+    } else if (curIdx >= 0 && !clearedToday) {
+      newCards = stages[curIdx].filter(c => poolIds.has(c.id) && isNew(c)).slice(0, STAGE_SIZE);
+    }
   }
 
   return { due, newCards, dueTotal: dueAll.length, curIdx, stageCount: stages.length, stages, aheadCount };
@@ -712,7 +1034,10 @@ function setStageClearedDate(d) {
 // Thin stateful wrapper around computeQueues() for real app use.
 function currentQueues() {
   const catchUp = isCatchUpActive();
-  return computeQueues(DB.cards, { cats: S.cats, clearedToday: getStageClearedDate() === todayStr() && !catchUp, catchUp });
+  return computeQueues(DB.cards, {
+    cats: S.cats, dates: S.dates, types: S.types,
+    clearedToday: getStageClearedDate() === todayStr() && !catchUp, catchUp
+  });
 }
 
 // ══ Streak ═══════════════════════════════════════════════════════════════
@@ -748,25 +1073,187 @@ function bumpStreak() {
   return updated;
 }
 
-// ══ Speech ════════════════════════════════════════════════════════════════
+// ══ Speech v2 ══════════════════════════════════════════════════════════════════════
+//  改善項：
+//   (1) 主動挑選高品質語音（原本只設 lang，由 OS 隨便挑，常拿到機械音）
+//   (2) 單字 / 句子分流語速（原本一律 0.88，整句放慢會把韻律拉散）
+//   (3) 採購縮寫拆字朗讀（PO / L/C / FOB …）
+//   (4) 句型卡的 ___ 不再念成 underscore
+//   (5) 預留「音檔層」接口，之後接 Neural TTS 只要改 AUDIO_CFG
 
-function speak(text) {
-  if (!('speechSynthesis' in window)) { toast('此瀏覽器不支援語音功能'); return; }
+const ACCENT_KEY = 'prcmt_accent';
+
+// ── 音檔層（Neural TTS 預生成）────────────────────────────
+// 之後把例句用 Neural TTS 批次生成 mp3 並上傳後，把 enabled 改 true、
+// 找不到音檔時會自動 fallback 回瀏覽器 TTS，不會壞掉。
+const AUDIO_CFG = {
+  enabled: false,          // ← 音檔上傳後改 true
+  baseUrl: './audio',      // ← repo 裡 app/audio/，由 GitHub Pages 免費托管
+  ext: '.mp3'
+};
+// 檔名約定（與 generate_tts.py 一致）：
+//   {baseUrl}/{us|uk}/example/{id}.mp3
+//   {baseUrl}/{us|uk}/word/{id}.mp3
+//   {baseUrl}/{us|uk}/manifest.json   ← 已生成的 id 清單
+// 沒有音檔的卡片會自動退回瀏覽器 TTS，不會壞掉。
+// manifest 只是效能最佳化（避免白白發 404），拿不到也不影響功能。
+let _manifest = null;   // { word: Set, example: Set } | null = 尚未載入/不可用
+
+async function loadAudioManifest() {
+  if (!AUDIO_CFG.enabled || !AUDIO_CFG.baseUrl) return;
+  const url = AUDIO_CFG.baseUrl.replace(/\/+$/, '') + '/' + currentAccent() + '/manifest.json';
+  try {
+    const r = await fetch(url, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('no manifest');
+    const j = await r.json();
+    _manifest = {
+      word:    new Set(j.word || []),
+      example: new Set(j.example || [])
+    };
+  } catch (e) { _manifest = null; }   // 退回「直接試、失敗就 fallback」
+}
+
+// 各平台已知較佳的英文語音（依優先序）
+const VOICE_PREFS = {
+  us: ['Google US English', 'Microsoft Aria Online', 'Microsoft Ava',
+       'Microsoft Emma', 'Samantha', 'Ava', 'Allison', 'Alex', 'Nicky'],
+  uk: ['Google UK English Male', 'Google UK English Female',
+       'Microsoft Ryan Online', 'Microsoft Sonia Online',
+       'Daniel', 'Kate', 'Serena', 'Oliver']
+};
+
+// 已知低品質 / 精簡式引擎，排除
+const BAD_VOICE = /espeak|pico|compact|eloquence|novelty|whisper|zarvox|trinoids|bells|bad news|good news/i;
+
+// 採購縮寫：拆成單字母念，避免 TTS 朗讀成怪聲
+const SPELL_OUT = ['PO','SO','LC','BL','TT','DC','QC','PI','CI','PL','RFQ','RFI','RFP','FOB','CIF','CFR','CPT','CIP','DAP','DDP','EXW','FCA','MOQ','ETA','ETD','NDA','SOW','KPI','TCO','LOI','MOU','OEM','ODM','PPAP','BOM','WBS','SLA','PPE'];   // CAPEX/OPEX 等「念成字」的縮寫不拆
+
+let _voices = [], _voice = null;
+
+function currentAccent() {
+  try { return localStorage.getItem(ACCENT_KEY) || 'us'; } catch { return 'us'; }
+}
+
+function resolveVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  _voices = speechSynthesis.getVoices() || [];
+  if (!_voices.length) return null;
+  const acc = currentAccent();
+  const tag = acc === 'uk' ? 'en-GB' : 'en-US';
+  for (const name of VOICE_PREFS[acc]) {
+    const hit = _voices.find(v => v.name.indexOf(name) !== -1 && /^en/i.test(v.lang));
+    if (hit) return hit;
+  }
+  const norm = v => (v.lang || '').replace('_', '-');
+  return _voices.find(v => norm(v) === tag && !BAD_VOICE.test(v.name))
+      || _voices.find(v => /^en/i.test(v.lang) && !BAD_VOICE.test(v.name))
+      || _voices.find(v => /^en/i.test(v.lang))
+      || null;
+}
+
+function refreshVoice() { _voice = resolveVoice(); updateAccentChip(); loadAudioManifest(); }
+
+// getVoices() 是非同步的，頁面剛載入時常回空陣列，必須監聽
+if ('speechSynthesis' in window) {
+  refreshVoice();
+  speechSynthesis.onvoiceschanged = refreshVoice;
+  setTimeout(refreshVoice, 400);
+}
+
+function setAccent(acc) {
+  try { localStorage.setItem(ACCENT_KEY, acc === 'uk' ? 'uk' : 'us'); } catch {}
+  refreshVoice();
+  if (typeof toast === 'function') toast(acc === 'uk' ? '已切換為英式發音' : '已切換為美式發音');
+}
+function toggleAccent() { setAccent(currentAccent() === 'uk' ? 'us' : 'uk'); }
+function updateAccentChip() {
+  const el = document.getElementById('accent-chip');
+  if (!el) return;
+  const uk = currentAccent() === 'uk';
+  el.textContent = uk ? 'UK 英式' : 'US 美式';
+  el.title = (_voice ? _voice.name : '系統預設') + '（點擊切換腔調）';
+}
+
+// ── 朗讀前的文字清理 ─────────────────────────────────
+function cleanForSpeech(text) {
+  let t = String(text || '');
+  t = t.replace(/_{2,}/g, ' … ');                 // 填空不念 underscore，改成停頓
+  t = t.replace(/([A-Z])\/([A-Z])\b/g, '$1$2');     // L/C → LC（交給下一步拆字）
+  SPELL_OUT.forEach(ab => {
+    const re = new RegExp('\\b' + ab + '\\b', 'g');
+    t = t.replace(re, ab.split('').join('-'));       // PO → P-O，逗使 TTS 逐字母念
+  });
+  return t.replace(/\s+/g, ' ').trim();
+}
+
+// ── 播放 ────────────────────────────────────────────
+let _audioEl = null;
+
+function audioUrlFor(card, kind) {
+  if (!AUDIO_CFG.enabled || !AUDIO_CFG.baseUrl || !card || !card.id) return null;
+  if (_manifest && _manifest[kind] && !_manifest[kind].has(String(card.id))) return null;
+  return AUDIO_CFG.baseUrl.replace(/\/+$/, '') + '/' + currentAccent() + '/' + kind + '/' +
+         encodeURIComponent(card.id) + AUDIO_CFG.ext;
+}
+
+function playAudioUrl(url) {
+  return new Promise((resolve, reject) => {
+    try {
+      if (_audioEl) { try { _audioEl.pause(); } catch (e) {} }
+      const a = new Audio(url);
+      _audioEl = a;
+      a.onended = () => resolve(true);
+      a.onerror = () => reject(new Error('audio unavailable'));
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(reject);
+    } catch (e) { reject(e); }
+  });
+}
+
+function ttsSpeak(text, isSentence, onend) {
+  if (!('speechSynthesis' in window)) { toast('此瀏覽器不支援語音功能'); if (onend) onend(); return; }
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US';
-  u.rate = 0.88;
+  if (!_voice) refreshVoice();
+  const u = new SpeechSynthesisUtterance(cleanForSpeech(text));
+  if (onend) { u.onend = onend; u.onerror = onend; }
+  if (_voice) u.voice = _voice;
+  u.lang   = (_voice && _voice.lang) || (currentAccent() === 'uk' ? 'en-GB' : 'en-US');
+  u.rate   = isSentence ? 0.95 : 0.85;   // 句子不能太慢，否則重音對比消失
+  u.pitch  = 1.0;
+  u.volume = 1.0;
   speechSynthesis.speak(u);
+}
+
+// opts: { card, kind: 'word'|'example', sentence: bool }
+function speak(text, opts) {
+  const o = opts || {};
+  if (!text) { if (o.onend) o.onend(); return; }
+  if (_audioEl) { try { _audioEl.pause(); } catch (e) {} }
+  const url = audioUrlFor(o.card, o.kind || 'word');
+  if (url) {
+    playAudioUrl(url).then(() => { if (o.onend) o.onend(); })
+                     .catch(() => ttsSpeak(text, !!o.sentence, o.onend));
+    return;
+  }
+  ttsSpeak(text, !!o.sentence, o.onend);
+}
+
+function isSentenceLike(card, text) {
+  if (card && (card.type === 'sentence_pattern' || card.type === 'grammar_note')) return true;
+  return String(text || '').trim().split(/\s+/).length >= 4;
 }
 
 function speakFront() {
   const c = S.queue[S.idx];
-  if (c) speak(c.english || '');
+  if (!c) return;
+  const t = c.english || '';
+  speak(t, { card: c, kind: 'word', sentence: isSentenceLike(c, t) });
 }
 
 function speakExample() {
   const c = S.queue[S.idx];
-  if (c) speak(c.example_sentence || c.example || '');
+  if (!c) return;
+  speak(c.example_sentence || c.example || '', { card: c, kind: 'example', sentence: true });
 }
 
 // ══ Import ════════════════════════════════════════════════════════════════
@@ -788,6 +1275,7 @@ function importVocab(e) {
         if (ci >= 0) Object.assign(DB.cards[ci], card);
         else { DB.cards.push(card); added++; }
       });
+      invalidateClozeCache();
       toast('✅ 匯入完成：' + list.length + ' 筆（新增 ' + added + ' 筆）');
       refreshHome();
     } catch (err) { toast('匯入失敗：' + err.message); }
@@ -847,15 +1335,15 @@ function submitAdd() {
 
 // ══ Session ═══════════════════════════════════════════════════════════════
 
-let S = { queue: [], idx: 0, reviewed: 0, flipped: false, cats: [] };
+let S = { queue: [], idx: 0, reviewed: 0, flipped: false, cats: [], dates: [], types: [] };
 
 function startStudy() {
   if (!DB.loaded) { toast('詞彙庫載入中，請稍候…'); return; }
   if (!DB.cards.length) { toast('請先新增或匯入詞彙'); return; }
   const { due, newCards } = currentQueues();
   const queue = [...due, ...newCards].sort(() => Math.random() - 0.5);
-  if (!queue.length) { toast('今天沒有待複習的卡片 🎉'); return; }
-  S = { queue, idx: 0, reviewed: 0, flipped: false, cats: S.cats };
+  if (!queue.length) { toast('目前篩選範圍內沒有待複習的卡片 🎉'); return; }
+  S = { queue, idx: 0, reviewed: 0, flipped: false, cats: S.cats, dates: S.dates, types: S.types };
   go('s-study');
   showCard();
 }
@@ -867,6 +1355,153 @@ const HINTS = {
   phrase: '點擊翻牌 →',
   sentence_pattern: '口說看看 — 再翻牌 →'
 };
+
+// ══ 出題方式（辨識 / 克漏字 / 產出）═════════════════════════
+// 設計決定：每張卡仍維持「一個排程」，出題方式只改變正面的問法。
+// 不拆成三張獨立排程的卡，因為那會把待複習量一口氣乘三，也會損壞
+// 現有的關卡機制、每日上限與統計。要升級難度，靠的是問法變難，不是題數變多。
+
+const QMODE_KEY = 'prcmt_qmode_v1';
+const QMODES = [
+  { k: 'auto',  label: '自動升級', note: '新卡先辨識，熟了改克漏字，再熟改中→英產出。難度跟著熟練度走。' },
+  { k: 'recog', label: '辨識',     note: '英→中。入門難度，適合快速過一輪。' },
+  { k: 'cloze', label: '克漏字', note: '例句挖掉搭配，補回來。對「搞不清楚接什麼介系詞」最有效。' },
+  { k: 'prod',  label: '產出',     note: '中→英。最接近實際寫信的難度。' }
+];
+
+function currentQmode() {
+  try { return localStorage.getItem(QMODE_KEY) || 'auto'; } catch (e) { return 'auto'; }
+}
+function setQmode(k) {
+  try { localStorage.setItem(QMODE_KEY, k); } catch (e) {}
+  renderQmodePills();
+}
+function renderQmodePills() {
+  const row = document.getElementById('h-qmode');
+  if (!row) return;
+  const cur = currentQmode();
+  row.innerHTML = '';
+  QMODES.forEach(m => makePill(row, m.label, cur === m.k, () => setQmode(m.k)));
+  const note = document.getElementById('h-qmode-note');
+  if (note) note.textContent = (QMODES.find(m => m.k === cur) || QMODES[0]).note;
+}
+
+// 自動升級：依熟練度決定問法。挖不出克漏字時退回辨識卡。
+function effectiveQmode(c) {
+  const m = currentQmode();
+  if (m !== 'auto') return (m === 'cloze' && !buildCloze(c)) ? 'recog' : m;
+  const reps = (c.sm2 && c.sm2.reps) || 0;
+  const ef   = (c.sm2 && c.sm2.ef) || 2.5;
+  // EF 是「這張卡對你有多難」的訊號。掉下來代表還在吃力，
+  // 這時就不該再把題型調難，先回到辨識把基礎穩住。
+  if (reps >= 4 && ef >= 2.4) return 'prod';
+  if (reps >= 2 && ef >= 2.0) return buildCloze(c) ? 'cloze' : 'recog';
+  return 'recog';
+}
+
+// ── 克漏字生成 ────────────────────────────────────
+const CLOZE_STOP = new Set(['a','an','the','to','of','in','on','at','for','and','or','be','is','are','was','were','it','we','you','they','our','your','their','his','her','its','that','this','someone','something','...']);
+
+function normWord(w) { return String(w || '').toLowerCase().replace(/[^a-z'\-]/g, ''); }
+
+// 寬鬆詞幹比對：reach/reached、specification/specifications 都算命中。
+function stemEq(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const k = Math.max(4, Math.min(a.length, b.length) - 3);
+  if (a.length < 4 || b.length < 4) return false;
+  return a.slice(0, k) === b.slice(0, k);
+}
+
+function clozeKeys(c) {
+  let keys = String(c.collocation || '').split(/\s+/).map(normWord)
+              .filter(w => w && !CLOZE_STOP.has(w));
+  if (!keys.length) {
+    keys = String(c.english || '').split(/\s+/).map(normWord)
+             .filter(w => w && !CLOZE_STOP.has(w));
+  }
+  return keys;
+}
+
+let _clozeMemo = {};
+// 卡片內容一旦變動（重新匯入、重新同步），快取就失效了。
+function invalidateClozeCache() { _clozeMemo = {}; }
+function buildCloze(c) {
+  if (!c || !c.id) return null;
+  if (Object.prototype.hasOwnProperty.call(_clozeMemo, c.id)) return _clozeMemo[c.id];
+  const res = _buildCloze(c);
+  _clozeMemo[c.id] = res;
+  return res;
+}
+
+function _buildCloze(c) {
+  const ex = String(c.example || c.example_sentence || '').trim();
+  if (!ex) return null;
+  const keys = clozeKeys(c);
+  if (!keys.length) return null;
+
+  const parts = ex.split(/(\s+)/);              // 保留空白，方便原樣拼回
+  const wordIdx = [];                           // parts 裡非空白的位置
+  for (let i = 0; i < parts.length; i++) if (!/^\s+$/.test(parts[i])) wordIdx.push(i);
+  const total = wordIdx.length;
+  if (total < 4) return null;
+
+  // 每個詞命中哪些 key（用 key 的 index 記錄，方便算覆蓋數）
+  const hitKeys = wordIdx.map(pi => {
+    const w = normWord(parts[pi]);
+    if (!w) return [];
+    const ks = [];
+    keys.forEach((k, ki) => { if (stemEq(w, k)) ks.push(ki); });
+    return ks;
+  });
+  if (!hitKeys.some(h => h.length)) return null;
+
+  // 空格最長不超過 6 字，也不超過整句的一半——
+  // 挖掉大半句子等於沒有上下文，那就不是克漏字了。
+  const maxSpan = Math.max(1, Math.min(6, Math.floor(total / 2)));
+
+  // 選「關鍵詞最密集」的窗口，而不是首尾命中點的最大跨度。
+  // 否則 "The rate we use is always the fully burdened rate" 會挖到前面那個 rate。
+  let best = null;
+  for (let a = 0; a < total; a++) {
+    if (!hitKeys[a].length) continue;
+    const covered = new Set();
+    let last = a;
+    for (let b = a; b < Math.min(total, a + maxSpan); b++) {
+      if (hitKeys[b].length) { hitKeys[b].forEach(k => covered.add(k)); last = b; }
+    }
+    const cand = { a: a, b: last, score: covered.size, len: last - a + 1 };
+    if (!best || cand.score > best.score ||
+        (cand.score === best.score && cand.len < best.len)) best = cand;
+  }
+  if (!best) return null;
+
+  let lo = wordIdx[best.a], hi = wordIdx[best.b];
+  let before = parts.slice(0, lo).join('');
+  let answer = parts.slice(lo, hi + 1).join('');
+  let after  = parts.slice(hi + 1).join('');
+
+  // 標點留在空格外面："equipment sourcing." 不該連句點一起挖掉
+  const lead = answer.match(/^[^A-Za-z0-9]+/);
+  if (lead) { before += lead[0]; answer = answer.slice(lead[0].length); }
+  const tail = answer.match(/[^A-Za-z0-9)\]]+$/);
+  if (tail) { answer = answer.slice(0, answer.length - tail[0].length); after = tail[0] + after; }
+  if (!answer.trim()) return null;
+
+  const words = answer.trim().split(/\s+/).length;
+  if (words >= total) return null;              // 整句全挖沒意義
+
+  return { before: before, after: after, answer: answer, words: words };
+}
+
+// 產出卡的首字母提示：expedite the shipment → e_______ t__ s_______
+function initialsHint(text) {
+  return String(text || '').split(/\s+/).slice(0, 6).map(w => {
+    const m = w.match(/[A-Za-z][A-Za-z'\-]*/);
+    if (!m) return w;
+    return m[0][0] + '_'.repeat(Math.max(1, m[0].length - 1));
+  }).join(' ');
+}
 
 function showCard() {
   const { queue, idx } = S;
@@ -896,13 +1531,51 @@ function showCard() {
   badge.textContent = TYPE_LABELS[c.type] || c.type?.toUpperCase() || 'WORD';
   badge.className = 'fc-type-badge ' + (TYPE_CLASSES[c.type] || 'type-word');
 
-  // Front
+  // Front — 依出題方式決定問法
   document.getElementById('fc-cat').textContent = c.category || '';
   const enEl = document.getElementById('fc-en');
-  enEl.className = 'fc-english' + (c.type === 'sentence_pattern' ? ' pattern' : '');
-  enEl.innerHTML = esc(c.english || '').replace(/___/g, '<span class="blank">___</span>');
-  document.getElementById('fc-abbr').textContent = c.abbreviation || '';
-  document.getElementById('fc-hint').textContent = HINTS[c.type] || HINTS.word;
+  const mode = effectiveQmode(c);
+  const abbrEl = document.getElementById('fc-abbr');
+  abbrEl.textContent = c.abbreviation || '';
+
+  if (mode === 'cloze') {
+    const cz = buildCloze(c);
+    enEl.className = 'cloze-sentence';
+    enEl.innerHTML = esc(cz.before) +
+      '<span class="cloze-blank">' + '&nbsp;'.repeat(4) + '</span>' +
+      esc(cz.after) +
+      '<span class="cloze-count">（' + cz.words + ' 個字）</span>';
+    abbrEl.textContent = c.chinese || '';
+    document.getElementById('fc-hint').textContent = '補出空格 — 再翻牌 →';
+  } else if (mode === 'prod') {
+    enEl.className = 'prod-zh';
+    enEl.innerHTML = esc(c.chinese || c.example_zh || '');
+    abbrEl.innerHTML = '<span class="prod-hint">' +
+      esc(initialsHint(c.collocation || c.english || '')) + '</span>';
+    document.getElementById('fc-hint').textContent = '說／寫出英文 — 再翻牌 →';
+  } else {
+    enEl.className = 'fc-english' + (c.type === 'sentence_pattern' ? ' pattern' : '');
+    enEl.innerHTML = esc(c.english || '').replace(/___/g, '<span class="blank">___</span>');
+    document.getElementById('fc-hint').textContent = HINTS[c.type] || HINTS.word;
+  }
+  S.mode = mode;
+
+  // 正面的朗讀鈕在克漏字 / 產出模式會直接送出答案，翻牌前先藏起來
+  const spkFront = document.getElementById('fc-spk-front');
+  if (spkFront) spkFront.style.display = (mode === 'recog') ? '' : 'none';
+
+  const lchip = document.getElementById('fc-leech-chip');
+  if (lchip) {
+    lchip.textContent = '失敗 ' + lapsesOf(c) + ' 次';
+    lchip.style.display = isLeech(c) ? '' : 'none';
+  }
+
+  const mchip = document.getElementById('fc-mode-chip');
+  if (mchip) {
+    const lbl = { recog: '辨識', cloze: '克漏字', prod: '產出' }[mode];
+    mchip.textContent = lbl;
+    mchip.style.display = (mode === 'recog') ? 'none' : '';
+  }
   document.getElementById('fc-front-content').style.display = '';
 
   // ── 背面（翻牌後顯示）────────────────────────────────
@@ -911,6 +1584,13 @@ function showCard() {
 
   // 中文意思
   document.getElementById('fc-zh').textContent = c.chinese || '';
+
+  // 搭配形式（實際的記憶單位）
+  const colEl = document.getElementById('fc-colloc');
+  if (c.collocation) {
+    colEl.innerHTML = '<b>搭配</b>' + esc(c.collocation);
+    colEl.style.display = '';
+  } else colEl.style.display = 'none';
 
   // 音標
   const phonEl = document.getElementById('fc-phonetic');
@@ -924,7 +1604,16 @@ function showCard() {
   const exSentence = c.example || c.example_sentence || '';
   const exRow = document.getElementById('fc-ex-row');
   if (exSentence) {
-    document.getElementById('fc-ex-text').textContent = '"' + exSentence + '"';
+    // 克漏字模式翻牌後，把剛才挖掉的那段標起來，一眼看到答案對不對
+    const exTextEl = document.getElementById('fc-ex-text');
+    const czBack = (mode === 'cloze') ? buildCloze(c) : null;
+    if (czBack) {
+      exTextEl.innerHTML = '"' + esc(czBack.before) +
+        '<span class="cloze-answer">' + esc(czBack.answer) + '</span>' +
+        esc(czBack.after) + '"';
+    } else {
+      exTextEl.textContent = '"' + exSentence + '"';
+    }
     const exZhEl = document.getElementById('fc-ex-zh');
     if (c.example_zh) { exZhEl.textContent = c.example_zh; exZhEl.style.display = ''; }
     else exZhEl.style.display = 'none';
@@ -988,6 +1677,15 @@ function rate(q) {
 
   bumpStreak();
   S.reviewed++;
+
+  // 「再複習」代表這張真的沒記住，本場就要再碰到一次——
+  // 這才是它與「困難」的實質差別。最多重排兩次，避免卡在同一張出不來。
+  if (q <= 1) {
+    S.relearn = S.relearn || {};
+    S.relearn[c.id] = (S.relearn[c.id] || 0) + 1;
+    if (S.relearn[c.id] <= 2) S.queue.push(c);
+  }
+
   S.idx++;
   showCard();
 }
@@ -1066,6 +1764,8 @@ function renderBrowse() {
 // ══ Home ══════════════════════════════════════════════════════════════════
 
 function refreshHome() {
+  renderQmodePills();
+  renderQualityPanel();
   const { due, newCards, dueTotal, curIdx, stageCount, aheadCount } = currentQueues();
   const newN = newCards.length;
   const dueN = due.length; // = min(dueTotal, cap), plus ahead-review cards while catch-up is active
@@ -1099,16 +1799,74 @@ function refreshHome() {
   const allCats = [...new Set(DB.cards.map(c => c.category).filter(Boolean))];
   if (!allCats.length) {
     fp.innerHTML = '<span style="font-size:.78rem;color:var(--muted)">載入詞彙後顯示分類</span>';
-    return;
-  }
-  fp.innerHTML = '';
-  allCats.forEach(cat => {
-    makePill(fp, cat, S.cats.includes(cat), () => {
-      const i = S.cats.indexOf(cat);
-      i >= 0 ? S.cats.splice(i, 1) : S.cats.push(cat);
-      refreshHome();
+  } else {
+    fp.innerHTML = '';
+    allCats.forEach(cat => {
+      makePill(fp, cat, S.cats.includes(cat), () => {
+        const i = S.cats.indexOf(cat);
+        i >= 0 ? S.cats.splice(i, 1) : S.cats.push(cat);
+        refreshHome();
+      });
     });
-  });
+  }
+
+  const fpDate = document.getElementById('h-date-filters');
+  const allDates = [...new Set(DB.cards.map(importDateOf).filter(Boolean))].sort();
+  if (!allDates.length) {
+    fpDate.innerHTML = '<span style="font-size:.78rem;color:var(--muted)">載入詞彙後顯示匯入日期</span>';
+  } else {
+    fpDate.innerHTML = '';
+    allDates.forEach(d => {
+      makePill(fpDate, d, S.dates.includes(d), () => {
+        const i = S.dates.indexOf(d);
+        i >= 0 ? S.dates.splice(i, 1) : S.dates.push(d);
+        refreshHome();
+      });
+    });
+  }
+
+  const fpType = document.getElementById('h-type-filters');
+  const allTypes = [...new Set(DB.cards.map(c => c.type).filter(Boolean))];
+  if (!allTypes.length) {
+    fpType.innerHTML = '<span style="font-size:.78rem;color:var(--muted)">載入詞彙後顯示類別</span>';
+  } else {
+    fpType.innerHTML = '';
+    allTypes.forEach(t => {
+      makePill(fpType, TYPE_FILTER_LABELS[t] || t, S.types.includes(t), () => {
+        const i = S.types.indexOf(t);
+        i >= 0 ? S.types.splice(i, 1) : S.types.push(t);
+        refreshHome();
+      });
+    });
+  }
+
+  renderTypeProgress();
+}
+
+// ══ 複習進度比例（依類別，寬鬆版：只要出現在複習清單過就算，不論對錯）══════
+const TYPE_FILTER_LABELS = { word: '單字', phrase: '片語', sentence_pattern: '句型', grammar_note: '文法' };
+const TYPE_PROGRESS_ORDER = ['word', 'phrase', 'sentence_pattern', 'grammar_note'];
+
+function renderTypeProgress() {
+  const el = document.getElementById('type-progress-row');
+  if (!el) return;
+  const rows = TYPE_PROGRESS_ORDER.map(t => {
+    const ofType = DB.cards.filter(c => c.type === t);
+    if (!ofType.length) return null;
+    const reviewed = ofType.filter(c => !isNew(c)).length;
+    const pct = ofType.length ? Math.round(reviewed / ofType.length * 100) : 0;
+    return { label: TYPE_FILTER_LABELS[t] || t, reviewed, total: ofType.length, pct };
+  }).filter(Boolean);
+
+  if (!rows.length) { el.innerHTML = ''; return; }
+
+  el.innerHTML = rows.map(r =>
+    '<div class="tp-item">' +
+      '<div class="tp-item-top"><span class="tp-item-label">' + esc(r.label) + '</span>' +
+      '<span>' + r.reviewed + ' / ' + r.total + '</span></div>' +
+      '<div class="tp-bar-track"><div class="tp-bar-fill" style="width:' + r.pct + '%"></div></div>' +
+    '</div>'
+  ).join('');
 }
 
 // ══ Stage map rendering ══════════════════════════════════════════════════
@@ -1301,7 +2059,7 @@ async function syncTodayStatsRemote(s) {
 function dueTomorrowCount() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
-  const tmr = d.toISOString().slice(0, 10);
+  const tmr = localDateStr(d);
   return DB.cards.filter(c => !isNew(c) && c.sm2 && c.sm2.next <= tmr).length;
 }
 
@@ -1360,6 +2118,63 @@ function renderDueTomorrow() {
 // ══ 弱點特訓（功能 3）═══════════════════════════════════════════════════════
 
 // Pure：只取已開始學習的卡（排除 isNew），依 ef 升冪 → reps 升冪 → next 升冪排序，取前 n 張。
+// ══ Leech 偵測與真實留存率 ═══════════════════════════════
+// 一張卡重複失敗，通常不是記性問題，是卡寫得不好：中文釋義太抽象、
+// 一張卡塞了兩個概念、或例句沒有提供足夠線索。所以這裡不是叫你多練，
+// 而是直接建議改寫——這是 Anki leech 機制的原意。
+const LEECH_THRESHOLD = 5;
+
+function lapsesOf(c)  { return (c.sm2 && c.sm2.lapses)  || 0; }
+function reviewsOf(c) { return (c.sm2 && c.sm2.reviews) || 0; }
+function isLeech(c)   { return lapsesOf(c) >= LEECH_THRESHOLD; }
+
+function getLeeches(cards) {
+  return cards.filter(isLeech).sort((a, b) => lapsesOf(b) - lapsesOf(a));
+}
+
+// 真實留存率：通過次數 / 總評分次數。比「複習了幾張」誠實得多——
+// 後者只要一直按就會很好看，前者不行。
+function trueRetention(cards) {
+  let rv = 0, lp = 0;
+  cards.forEach(c => { rv += reviewsOf(c); lp += lapsesOf(c); });
+  if (rv < 10) return null;           // 樣本太少不顯示，避免誤導
+  return { pct: Math.round((rv - lp) / rv * 100), reviews: rv, lapses: lp };
+}
+
+function renderQualityPanel() {
+  const el = document.getElementById('quality-row');
+  if (!el || !DB.loaded) return;
+  const bits = [];
+
+  const ret = trueRetention(DB.cards);
+  if (ret) {
+    const tone = ret.pct >= 85 ? 'var(--green)' : ret.pct >= 70 ? 'var(--orange)' : 'var(--red)';
+    const advice = ret.pct >= 90 ? '偏高——可以考慮把出題方式調難'
+                 : ret.pct >= 80 ? '健康區間'
+                 : '偏低——新卡可能進太快，或卡片本身需要改寫';
+    bits.push('<div class="q-line"><span class="q-num" style="color:' + tone + '">' +
+      ret.pct + '%</span><span class="q-lbl">真實留存率' +
+      '<i>' + ret.reviews + ' 次評分・' + ret.lapses + ' 次失敗・' + advice + '</i></span></div>');
+  }
+
+  const leeches = getLeeches(DB.cards);
+  if (leeches.length) {
+    bits.push('<button type="button" class="btn btn-ghost weakest-btn" style="margin-top:8px" ' +
+      'onclick="showLeeches()">⚠️ ' + leeches.length +
+      ' 張卡反覆失敗（建議改寫）</button>');
+  }
+  el.innerHTML = bits.join('');
+}
+
+function showLeeches() {
+  const leeches = getLeeches(DB.cards);
+  if (!leeches.length) { toast('目前沒有反覆失敗的卡片'); return; }
+  const lines = leeches.slice(0, 8).map(c =>
+    '・' + (c.english || '') + '（失敗 ' + lapsesOf(c) + ' 次）').join('\n');
+  toast('這幾張建議改寫而不是硬背：\n' + lines +
+        '\n常見原因：釋義太抽象、一張卡塞兩個概念、例句線索不足', 9000);
+}
+
 function getWeakestCards(cards, n = 5) {
   return cards
     .filter(c => !isNew(c))
@@ -1387,7 +2202,7 @@ function startWeakestTraining() {
   if (!DB.loaded) { toast('詞彙庫載入中，請稍候…'); return; }
   const weakest = getWeakestCards(DB.cards, 5);
   if (!weakest.length) { toast('目前沒有可特訓的單字（需已學習過的卡片）'); return; }
-  S = { queue: [...weakest], idx: 0, reviewed: 0, flipped: false, cats: S.cats };
+  S = { queue: [...weakest], idx: 0, reviewed: 0, flipped: false, cats: S.cats, dates: S.dates, types: S.types };
   go('s-study');
   showCard();
 }
@@ -1400,6 +2215,248 @@ function go(id) {
   if (id === 's-home')   refreshHome();
   if (id === 's-browse') renderBrowse();
   if (id === 's-add')    { addType = 'word'; selectType('word'); populateCatSelect(); }
+  if (id !== 's-shadow')  shCleanup();
+}
+
+// ══ Shadowing ═══════════════════════════════════════════════
+// 訓練模式：與 SRS 完全分離。不讀寫 sm2、不進 study_progress。
+// v1 範圍：聽原音 → 錄音（MediaRecorder）→ 對照播放。
+// v2 可接 SpeechRecognition 自動評分，v3 再做 pitch contour 疊圖。
+
+const SH_COUNTS = [5, 10, 20];
+const SH_SOURCES = [
+  { k: 'learned', label: '已學過' },
+  { k: 'recent',  label: '最近匯入' },
+  { k: 'all',     label: '全部' }
+];
+
+let SH = {
+  queue: [], idx: 0, stage: 1, listens: 0,
+  src: 'learned', count: 10,
+  rec: null, stream: null, chunks: [], blobUrl: null,
+  recTimer: null, myAudio: null, done: 0
+};
+
+// 抽出可供跟讀的句子（單字卡用例句；句型卡本身就是句子）
+function shSentenceOf(c) {
+  const ex = (c.example_sentence || c.example || '').trim();
+  if (ex && ex.split(/\s+/).length >= 3) return ex;
+  const en = (c.english || '').replace(/_{2,}/g, '…').trim();
+  if ((c.type === 'sentence_pattern' || c.type === 'grammar_note') && en.split(/\s+/).length >= 3) return en;
+  return '';
+}
+
+function shPool(srcKey) {
+  const cats = S.cats || [], dates = S.dates || [], types = S.types || [];
+  let list = DB.cards.filter(c =>
+    (!cats.length  || cats.includes(c.category)) &&
+    (!dates.length || dates.includes(importDateOf(c))) &&
+    (!types.length || types.includes(c.type)) &&
+    shSentenceOf(c)
+  );
+  if (srcKey === 'learned') list = list.filter(c => c.sm2 && c.sm2.reps > 0);
+  if (srcKey === 'recent') {
+    list = list.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  }
+  return list;
+}
+
+function openShadow() {
+  if (!DB.loaded)        { toast('詞彙庫載入中，請稍候…'); return; }
+  if (!DB.cards.length)  { toast('請先新增或匯入詞彙'); return; }
+  shCleanup();
+  document.getElementById('sh-setup').style.display    = '';
+  document.getElementById('sh-practice').style.display = 'none';
+  document.getElementById('sh-done').style.display     = 'none';
+  renderShadowSetup();
+  go('s-shadow');
+}
+
+function renderShadowSetup() {
+  const sp = document.getElementById('sh-src-pills');
+  sp.innerHTML = '';
+  SH_SOURCES.forEach(o => makePill(sp, o.label, SH.src === o.k, () => { SH.src = o.k; renderShadowSetup(); }));
+  const cp = document.getElementById('sh-count-pills');
+  cp.innerHTML = '';
+  SH_COUNTS.forEach(n => makePill(cp, n + ' 句', SH.count === n, () => { SH.count = n; renderShadowSetup(); }));
+  const n = shPool(SH.src).length;
+  document.getElementById('sh-pool-info').innerHTML =
+    '目前範圍内可跟讀的句子：<b>' + n + '</b> 句' +
+    (n ? '' : '（試試切成「全部」，或取消首頁的篩選條件）');
+}
+
+function startShadow() {
+  const pool = shPool(SH.src);
+  if (!pool.length) { toast('目前範圍內沒有含例句的卡片'); return; }
+  const picked = (SH.src === 'recent' ? pool : pool.slice().sort(() => Math.random() - 0.5)).slice(0, SH.count);
+  SH.queue = picked; SH.idx = 0; SH.stage = 1; SH.listens = 0; SH.done = 0;
+  shClearBlob();
+  document.getElementById('sh-setup').style.display    = 'none';
+  document.getElementById('sh-done').style.display     = 'none';
+  document.getElementById('sh-practice').style.display = '';
+  renderShadow();
+}
+
+function shCard()  { return SH.queue[SH.idx]; }
+function shText()  { const c = shCard(); return c ? shSentenceOf(c) : ''; }
+
+function renderShadow() {
+  const c = shCard();
+  if (!c) return;
+  const total = SH.queue.length;
+  document.getElementById('sh-prog-label').textContent = (SH.idx + 1) + ' / ' + total + '  ・  跟讀訓練';
+  document.getElementById('sh-prog-fill').style.width = Math.round(SH.idx / total * 100) + '%';
+
+  [1, 2, 3].forEach(n => {
+    const el = document.getElementById('sh-st' + n);
+    el.className = 'sh-stage' + (SH.stage === n ? ' on' : (SH.stage > n ? ' done' : ''));
+  });
+
+  document.getElementById('sh-src').textContent = (c.category || '') + (c.english && shText() !== c.english ? '  ・  ' + c.english : '');
+  const enEl = document.getElementById('sh-en');
+  enEl.textContent = shText();
+  enEl.className = 'sh-en' + (SH.stage === 3 && !SH.blobUrl ? ' masked' : '');
+  document.getElementById('sh-zh').textContent = c.example_zh || c.chinese || '';
+
+  const recording = !!(SH.rec && SH.rec.state === 'recording');
+  const bRec  = document.getElementById('sh-b-rec');
+  bRec.textContent = recording ? '⏹ 停止' : '⏺ 錄音';
+  bRec.className = 'sh-btn rec' + (recording ? ' live' : '');
+  document.getElementById('sh-b-mine').disabled = !SH.blobUrl || recording;
+  document.getElementById('sh-b-ab').disabled   = !SH.blobUrl || recording;
+  document.getElementById('sh-b-rec').disabled  = SH.stage === 1;
+  document.getElementById('sh-b-stage').textContent = SH.stage < 3 ? '下一階段 →' : '完成這句 →';
+
+  const hints = {
+    1: '先按「原音」聽兩遍，只聽不跟。已聽 ' + SH.listens + ' / 2 遍。',
+    2: '一邊看文字一邊同步跟念，按「錄音」錄下你的版本。',
+    3: '文字已遮蔽——按「原音」邊聽邊跟，延遲約半秒。錄完自動顯示文字。'
+  };
+  document.getElementById('sh-hint').textContent = hints[SH.stage];
+}
+
+// ── 播放 ──────────────────────────────────────────────
+function shPlayOriginal(cb) {
+  const c = shCard();
+  if (!c) return;
+  if (SH.stage === 1) { SH.listens++; }
+  speak(shText(), { card: c, kind: 'example', sentence: true, onend: () => {
+    renderShadow();
+    if (typeof cb === 'function') cb();
+  }});
+  renderShadow();
+}
+
+function shPlayMine(cb) {
+  if (!SH.blobUrl) return;
+  try {
+    if (SH.myAudio) { try { SH.myAudio.pause(); } catch (e) {} }
+    const a = new Audio(SH.blobUrl);
+    SH.myAudio = a;
+    a.onended = () => { if (typeof cb === 'function') cb(); };
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(() => toast('無法播放錄音'));
+  } catch (e) { toast('無法播放錄音'); }
+}
+
+function shPlayAB() {
+  if (!SH.blobUrl) return;
+  toast('原音…', 1200);
+  shPlayOriginal(() => setTimeout(() => { toast('你的…', 1200); shPlayMine(); }, 350));
+}
+
+// ── 錄音 ──────────────────────────────────────────────
+function shPickMime() {
+  if (!window.MediaRecorder) return null;
+  const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (const m of cands) {
+    try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m; } catch (e) {}
+  }
+  return '';
+}
+
+function shClearBlob() {
+  if (SH.blobUrl) { try { URL.revokeObjectURL(SH.blobUrl); } catch (e) {} }
+  SH.blobUrl = null;
+}
+
+async function shToggleRec() {
+  if (SH.rec && SH.rec.state === 'recording') { shStopRec(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    toast('此瀏覽器不支援錄音（需 HTTPS 且較新版本）'); return;
+  }
+  try {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (!SH.stream) SH.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = shPickMime();
+    SH.chunks = [];
+    SH.rec = mime ? new MediaRecorder(SH.stream, { mimeType: mime }) : new MediaRecorder(SH.stream);
+    SH.rec.ondataavailable = e => { if (e.data && e.data.size) SH.chunks.push(e.data); };
+    SH.rec.onstop = () => {
+      clearTimeout(SH.recTimer);
+      const type = (SH.rec && SH.rec.mimeType) || 'audio/webm';
+      const blob = new Blob(SH.chunks, { type });
+      shClearBlob();
+      if (blob.size > 0) SH.blobUrl = URL.createObjectURL(blob);
+      else toast('沒收到音訊，再試一次');
+      renderShadow();
+    };
+    SH.rec.start();
+    renderShadow();
+    SH.recTimer = setTimeout(() => { if (SH.rec && SH.rec.state === 'recording') shStopRec(); }, 25000);
+  } catch (e) {
+    const n = e && e.name;
+    if (n === 'NotAllowedError')      toast('麥克風權限被拒絕，請在瀏覽器設定中開啟');
+    else if (n === 'NotFoundError')   toast('找不到麥克風裝置');
+    else                              toast('無法啟動錄音：' + (n || 'unknown'));
+  }
+}
+
+function shStopRec() {
+  try { if (SH.rec && SH.rec.state === 'recording') SH.rec.stop(); } catch (e) {}
+  renderShadow();
+}
+
+// 離開訓練模式時釋放麥克風（手機上不釋放會一直顯示錄音中）
+function shCleanup() {
+  try { if (SH.rec && SH.rec.state === 'recording') SH.rec.stop(); } catch (e) {}
+  clearTimeout(SH.recTimer);
+  if (SH.stream) { try { SH.stream.getTracks().forEach(t => t.stop()); } catch (e) {} SH.stream = null; }
+  if (SH.myAudio) { try { SH.myAudio.pause(); } catch (e) {} SH.myAudio = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  SH.rec = null;
+  shClearBlob();
+}
+
+// ── 流程 ────────────────────────────────────────────
+function shNextStage() {
+  if (SH.stage < 3) {
+    if (SH.stage === 1 && SH.listens < 1) { toast('先按「原音」聽過再跟讀'); return; }
+    SH.stage++;
+    shStopRec(); shClearBlob();
+    renderShadow();
+  } else {
+    shNextSentence();
+  }
+}
+
+function shNextSentence() {
+  shStopRec(); shClearBlob();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  SH.done++;
+  SH.idx++;
+  SH.stage = 1; SH.listens = 0;
+  if (SH.idx >= SH.queue.length) { shFinish(); return; }
+  renderShadow();
+}
+
+function shFinish() {
+  shCleanup();
+  document.getElementById('sh-practice').style.display = 'none';
+  document.getElementById('sh-done').style.display     = '';
+  document.getElementById('sh-done-title').textContent = '完成 ' + SH.queue.length + ' 句跟讀';
+  document.getElementById('sh-done-sub').textContent =
+    '跟讀不計入複習排程，你的 SM-2 間隔不受影響。建議每天固定一輪，比一次練很多有效。';
 }
 
 // ══ Helpers ═══════════════════════════════════════════════════════════════
@@ -1433,7 +2490,7 @@ function exportVocab() {
   if (!DB.cards.length) { toast('目前沒有詞彙可匯出'); return; }
   const out = {
     version: '2.0',
-    exported: new Date().toISOString().slice(0, 10),
+    exported: todayStr(),
     vocabulary: DB.cards.map(({ sm2, ...rest }) => rest)
   };
   const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });

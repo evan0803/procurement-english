@@ -1,0 +1,258 @@
+// 採購英文複習網站 — 回歸測試
+//
+// 執行：npm test  （＝ node --test test/app.test.mjs）
+// 需求：npm i -D jsdom
+//
+// 這些測試不是為了覆蓋率，而是釘住「曾經真的壞過」的地方。
+// 每一組都對應一個實際發生過的 bug，改動後若有人再踩到就會紅燈。
+
+// 曆日相關的測試綁定台北時區。時區設定寫在這裡而不是 npm script 的
+// `TZ=... node` 前綴，因為 Windows 的 npm 走 cmd.exe，那個前綴會直接報
+// 「'TZ' 不是內部或外部命令」。寫在這裡本機與 CI（UTC）行為才一致。
+process.env.TZ = 'Asia/Taipei';
+
+import { test, describe, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
+
+// repo 目前是 app/index.html；若之後移到根目錄也能自動找到。
+const CANDIDATES = ['../app/index.html', '../index.html', './index.html'];
+const HTML = (() => {
+  for (const rel of CANDIDATES) {
+    const abs = fileURLToPath(new URL(rel, import.meta.url));
+    if (existsSync(abs)) return abs;
+  }
+  throw new Error('找不到 index.html，試過：' + CANDIDATES.join(', '));
+})();
+
+let win;
+
+before(() => {
+  const dom = new JSDOM(readFileSync(HTML, 'utf8'), {
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    // jsdom 沒有 origin 時會停用 localStorage 並丟 SecurityError
+    url: 'https://evan0803.github.io/procurement-english/app/',
+    beforeParse(w) {
+      w.fetch = () => Promise.reject(new Error('offline in test'));
+      w.speechSynthesis = { getVoices: () => [], cancel() {}, speak() {}, onvoiceschanged: null };
+      w.SpeechSynthesisUtterance = function () {};
+    },
+  });
+  win = dom.window;
+});
+
+const run = (src) => win.eval(src);
+
+const card = (over = {}) => ({
+  id: 't1', type: 'word', category: '測試',
+  english: 'expedite', chinese: '加速',
+  collocation: 'expedite the shipment',
+  example: 'Please expedite the shipment before Friday.',
+  example_zh: '請在週五前加快出貨。',
+  sm2: { reps: 0, interval: 0, ef: 2.5, next: null, lapses: 0, reviews: 0, lastQ: null },
+  ...over,
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('日期：必須用本地曆日，不能用 UTC', () => {
+  // Bug：todayStr() 原本是 toISOString().slice(0,10)。台北午夜到早上 8 點
+  // 會回傳前一天，導致連續天數、今日統計、到期判斷全部差一天。
+  const cases = [
+    ['2026-08-17T07:30:00+08:00', '2026-08-17'],
+    ['2026-08-17T00:05:00+08:00', '2026-08-17'],
+    ['2026-03-01T00:30:00+08:00', '2026-03-01'],   // 跨月
+    ['2026-12-31T23:00:00+08:00', '2026-12-31'],   // 跨年
+  ];
+  for (const [iso, expected] of cases) {
+    test(`localDateStr(${iso}) === ${expected}`, () => {
+      assert.equal(run(`localDateStr(new Date('${iso}'))`), expected);
+    });
+  }
+
+  test('排程產生的到期日格式正確', () => {
+    const next = run(`(() => { const c = ${JSON.stringify(card())}; sm2(c, 4); return c.sm2.next; })()`);
+    assert.match(next, /^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('評分語意：只有「再複習」算失敗', () => {
+  const grade = (seq) => run(`(() => {
+    const c = ${JSON.stringify(card())};
+    ${seq.map(q => `sm2(c, ${q});`).join(' ')}
+    return c.sm2;
+  })()`);
+
+  test('再複習(1) 算失敗，lapses 增加、reps 歸零', () => {
+    const s = grade([4, 4, 1]);
+    assert.equal(s.lapses, 1);
+    assert.equal(s.reps, 0);
+  });
+
+  test('困難(2) 算通過，lapses 不動、reps 照加', () => {
+    const s = grade([2, 2]);
+    assert.equal(s.lapses, 0);
+    assert.equal(s.reps, 2);
+  });
+
+  test('失敗會把 EF 壓下來（舊版 EF 只漲不跌）', () => {
+    assert.ok(grade([1]).ef < 2.5);
+    assert.ok(grade([2]).ef < 2.5);
+  });
+
+  test('連按困難時間隔必須成長，不能卡在 1 天', () => {
+    // Bug：round(1 * 1.2) === 1，短間隔被四捨五入吃掉，卡片永遠出不來。
+    const ivs = run(`(() => {
+      const c = ${JSON.stringify(card())}; const out = [];
+      for (let i = 0; i < 5; i++) { sm2(c, 2); out.push(c.sm2.interval); }
+      return out;
+    })()`);
+    for (let i = 1; i < ivs.length; i++) assert.ok(ivs[i] > ivs[i - 1], `間隔未成長：${ivs}`);
+  });
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('過關門檻：不能被「困難」灌水', () => {
+  // Bug：把困難改成通過之後，reps 會因困難而增加，而 isGraduated 只看 reps，
+  // 於是連按兩次困難就能解鎖下一關十個新字。
+  const grad = (seq) => run(`(() => {
+    const c = ${JSON.stringify(card())};
+    ${seq.map(q => `sm2(c, ${q});`).join(' ')}
+    return isGraduated(c);
+  })()`);
+
+  test('連按兩次困難不得過關', () => assert.equal(grad([2, 2]), false));
+  test('連按三次困難仍不得過關', () => assert.equal(grad([2, 2, 2]), false));
+  test('連續兩次良好可過關', () => assert.equal(grad([4, 4]), true));
+  test('困難兩次後接一次良好才過關', () => assert.equal(grad([2, 2, 4]), true));
+
+  test('舊資料沒有 lastQ 時不阻擋（向後相容）', () => {
+    const legacy = card({ sm2: { reps: 3, interval: 5, ef: 2.5, next: '2026-08-16', lapses: 0, reviews: 3 } });
+    assert.equal(run(`isGraduated(${JSON.stringify(legacy)})`), true);
+  });
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('自動升級：吃力的卡不該被推去更難的題型', () => {
+  // Bug：只看 reps，於是一直按困難的卡 reps 照爬，被升級到克漏字甚至產出。
+  const mode = (reps, ef) => run(`effectiveQmode(${JSON.stringify(card({
+    sm2: { reps: 0, interval: 5, ef: 2.5, next: '2026-08-16', lapses: 0, reviews: 5, lastQ: 4 },
+  }))})`.replace('"reps":0', `"reps":${reps}`).replace('"ef":2.5', `"ef":${ef}`));
+
+  test('新卡走辨識', () => assert.equal(mode(0, 2.5), 'recog'));
+  test('熟了且不吃力 → 克漏字', () => assert.equal(mode(2, 2.5), 'cloze'));
+  test('reps 夠但 EF 低 → 退回辨識', () => assert.equal(mode(2, 1.9), 'recog'));
+  test('很熟且輕鬆 → 產出', () => assert.equal(mode(4, 2.5), 'prod'));
+  test('reps 很高但很吃力 → 仍退回辨識', () => assert.equal(mode(6, 1.6), 'recog'));
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('克漏字', () => {
+  const cz = (c) => run(`buildCloze(${JSON.stringify(c)})`);
+
+  test('挖空的是搭配，不是隨便一個字', () => {
+    const r = cz(card({ id: 'c1' }));
+    assert.equal(r.answer, 'expedite the shipment');
+  });
+
+  test('標點留在空格外面', () => {
+    // Bug：曾經把句號一起挖掉，變成 [equipment sourcing.]
+    const r = cz(card({ id: 'c2', collocation: 'equipment sourcing',
+      english: 'equipment sourcing',
+      example: 'My expertise lies in mechanical and equipment sourcing.' }));
+    assert.ok(!r.answer.includes('.'), `答案含標點：${r.answer}`);
+    assert.ok(r.after.startsWith('.'));
+  });
+
+  test('挑關鍵詞最密集處，而非第一個命中', () => {
+    // Bug：曾經挖到句首那個 rate，而不是 fully burdened rate
+    const r = cz(card({ id: 'c3', english: 'fully burdened rate',
+      collocation: 'the fully burdened rate',
+      example: 'The rate we use is always the fully burdened rate, including benefits.' }));
+    assert.ok(r.answer.includes('burdened'), `挖錯位置：${r.answer}`);
+  });
+
+  test('不得挖掉超過半句', () => {
+    const r = cz(card({ id: 'c4' }));
+    const total = 'Please expedite the shipment before Friday.'.split(/\s+/).length;
+    assert.ok(r.words <= Math.ceil(total / 2), `挖太多：${r.words}/${total}`);
+  });
+
+  test('沒有例句時回傳 null（呼叫端會退回辨識卡）', () => {
+    assert.equal(cz(card({ id: 'c5', example: '', collocation: null })), null);
+  });
+
+  test('內容更新後快取必須失效', () => {
+    // Bug：_clozeMemo 以 id 為 key 且從不清除，重新匯入同 id 的卡會顯示舊句子。
+    const out = run(`(() => {
+      const c = ${JSON.stringify(card({ id: 'memo1' }))};
+      const a = buildCloze(c).answer;
+      c.example = 'We asked them to expedite the delivery this morning.';
+      c.collocation = 'expedite the delivery';
+      invalidateClozeCache();
+      return [a, buildCloze(c).answer];
+    })()`);
+    assert.notEqual(out[0], out[1]);
+    assert.equal(out[1], 'expedite the delivery');
+  });
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('離線進度不得被伺服器蓋掉', () => {
+  // Bug：載入時是 progMap[id] || sm2Cache[id]，伺服器無條件優先，
+  // 離線評的分在下次同步時無聲消失。
+  test('待同步佇列會記錄未推送的卡片', () => {
+    const n = run(`(() => {
+      const before = pendingCount();
+      markPending('offline-card');
+      const after = pendingCount();
+      clearPending('offline-card');
+      return [before, after, pendingCount()];
+    })()`);
+    assert.equal(n[1], n[0] + 1);
+    assert.equal(n[2], n[0]);
+  });
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('Leech 與留存率', () => {
+  test('達門檻才標記為反覆失敗', () => {
+    assert.equal(run(`isLeech(${JSON.stringify(card({ sm2: { reps: 0, interval: 1, ef: 2, next: 'x', lapses: 4, reviews: 9, lastQ: 1 } }))})`), false);
+    assert.equal(run(`isLeech(${JSON.stringify(card({ sm2: { reps: 0, interval: 1, ef: 2, next: 'x', lapses: 5, reviews: 9, lastQ: 1 } }))})`), true);
+  });
+
+  test('樣本太少時不顯示留存率，避免誤導', () => {
+    assert.equal(run(`trueRetention([${JSON.stringify(card({ sm2: { reps: 1, interval: 1, ef: 2.5, next: 'x', lapses: 0, reviews: 3, lastQ: 4 } }))}])`), null);
+  });
+
+  test('留存率 = (總評分 - 失敗) / 總評分', () => {
+    const r = run(`trueRetention([${JSON.stringify(card({ sm2: { reps: 1, interval: 1, ef: 2.5, next: 'x', lapses: 2, reviews: 20, lastQ: 4 } }))}])`);
+    assert.equal(r.pct, 90);
+  });
+});
+
+// ────────────────────────────────────────────────────────────────
+describe('三種題型都要能完整渲染', () => {
+  for (const [label, reps, ef] of [['辨識', 0, 2.5], ['克漏字', 2, 2.5], ['產出', 4, 2.5]]) {
+    test(`${label}卡：正面與背面都不拋錯`, () => {
+      const out = run(`(() => {
+        const c = ${JSON.stringify(card())};
+        c.sm2.reps = ${reps}; c.sm2.ef = ${ef}; c.sm2.next = '2026-08-16';
+        DB.cards = [c]; DB.loaded = true;
+        S = { queue: [c], idx: 0, reviewed: 0, flipped: false, cats: [], dates: [], types: [] };
+        showCard();
+        const front = document.getElementById('fc-en').textContent;
+        const spk = document.getElementById('fc-spk-front').style.display;
+        flipCard();
+        return { mode: S.mode, front, spk, back: document.getElementById('fc-ex-text').innerHTML };
+      })()`);
+      assert.ok(out.front.length > 0, '正面是空的');
+      assert.ok(out.back.length > 0, '背面是空的');
+      // 克漏字/產出模式的正面朗讀鈕會直接送出答案，必須隱藏
+      if (out.mode !== 'recog') assert.equal(out.spk, 'none', '朗讀鈕沒藏起來，會洩漏答案');
+    });
+  }
+});
