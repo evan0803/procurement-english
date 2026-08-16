@@ -2240,7 +2240,7 @@ let SH = {
   blob: null, dataUrl: null, preferDataUrl: false,
   // 錄到空音訊時的自動退避策略（見 shToggleRec 的 onstop）
   skipMime: false, forceFreshStream: false, lastMime: '',
-  starting: false, recStartedAt: 0
+  starting: false, recStartedAt: 0, streamAt: 0
 };
 
 // 抽出可供跟讀的句子（單字卡用例句；句型卡本身就是句子）
@@ -2459,6 +2459,9 @@ async function shEnsureStream(force) {
       }, 8000); })
     ]);
   } finally { clearTimeout(timer); }   // 不清的話計時器會一直掛著
+  SH.streamAt = Date.now();
+  // 剛拿到的串流未必立刻在送資料，馬上開錄有機會錄到空的。等一下再回去。
+  await new Promise(r => setTimeout(r, 250));
   return SH.stream;
 }
 
@@ -2506,9 +2509,21 @@ async function shToggleRec() {
     const mime = SH.skipMime ? '' : shPickMime();
     SH.lastMime = mime || '瀏覽器預設';
     SH.chunks = [];
-    shDbg('start: 軌道=' + shTrackInfo() + ' 指定格式=' + (mime || '(不指定)') +
-          ' 音訊元素=' + document.querySelectorAll('audio').length +
-          ' TTS說話中=' + (('speechSynthesis' in window) ? speechSynthesis.speaking : 'n/a'));
+    // 這幾個值是用來分辨「錄音當下有沒有東西正在播」——第三階段是邊聽邊跟，
+    // 很可能在原音還在播的時候開錄，而 iOS 在那個狀態下可能一段資料都不給。
+    // 這個函式只為了觀察，任何情況都不准往外拋——診斷程式碼弄壞被診斷的功能是最糟的
+    const playing = (el) => {
+      try {
+        if (!el) return 'none';
+        return el.paused ? 'paused' : 'PLAYING@' + Number(el.currentTime || 0).toFixed(1);
+      } catch (e) { return '?'; }
+    };
+    shDbg('start: 階段=' + SH.stage + ' 軌道=' + shTrackInfo() +
+          ' 串流年齡=' + ((Date.now() - (SH.streamAt || Date.now())) / 1000).toFixed(1) + 's' +
+          ' 原音=' + playing(typeof _audioEl !== 'undefined' ? _audioEl : null) +
+          ' 我的=' + playing(SH.myAudio) +
+          ' TTS=' + (('speechSynthesis' in window) ? speechSynthesis.speaking : 'n/a') +
+          ' 格式=' + (mime || '(不指定)'));
     SH.rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
     shDbg('recorder 建好: 實際格式=' + (SH.rec.mimeType || '(空)'));
     SH.rec.onerror = e => shDbg('onerror: ' + ((e && e.error && e.error.name) || 'unknown'));

@@ -347,6 +347,7 @@ describe('跟讀錄音：空音訊與失效的麥克風串流', () => {
     };
     window.MediaRecorder.isTypeSupported = () => true;
     SH.stream = null; SH.rec = null; SH.chunks = [];
+    SH.myAudio = null; SH.starting = false;
     SH.skipMime = false; SH.forceFreshStream = false;
   `;
 
