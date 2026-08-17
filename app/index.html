@@ -2441,12 +2441,15 @@ function shClearBlob() {
   SH.dataUrl = null;
 }
 
-// 麥克風串流不是拿到就永遠有效：iOS 在播放其他音訊之後會把音軌轉成 muted，
-// 軌道也可能被系統收回變成 ended。這兩種狀態下錄出來的會是空的，要重抓。
-async function shEnsureStream(force) {
-  const usable = SH.stream && SH.stream.getAudioTracks &&
-    SH.stream.getAudioTracks().some(t => t.readyState === 'live' && !t.muted);
-  if (usable && !force) return SH.stream;
+// 每次錄音都重新取得麥克風，不重用。
+//
+// 實機證據（iPhone / iOS 18.7，2026-08-16 的除錯面板）：
+//   串流年齡 0.3s 的錄音 —— 7 次全部成功
+//   串流年齡 19.4s / 27.6s / 27.9s —— 3 次全部錄到 0 段
+// 而且失敗當下軌道仍回報 readyState=live、muted=false：iOS 會把閒置的麥克風
+// 串流靜靜掐掉，從狀態旗標完全看不出來，所以任何「健康檢查後沿用」的寫法都會漏。
+// 重抓的代價是 1～2 秒（按鈕會顯示「準備中」），比錄到空的划算太多。
+async function shEnsureStream() {
   if (SH.stream) { try { SH.stream.getTracks().forEach(t => t.stop()); } catch (e) {} SH.stream = null; }
   // iOS 實測過：重抓麥克風時 getUserMedia 可能永遠不回應，畫面就這樣靜靜卡住，
   // 使用者看不到任何訊息。加逾時把沉默變成一句話。
@@ -2523,8 +2526,8 @@ async function shToggleRec() {
     // 剛才有東西在播 → 連麥克風串流一起重抓：iOS 的音訊工作階段從播放切到錄音
     // 之後，舊串流雖然還是 live，實際上已經不送資料了（軌道狀態看不出來）。
     const wasPlaying = shStopAllPlayback();
-    if (wasPlaying) shDbg('開錄前先停掉正在播放的音訊，並重抓串流');
-    const stream = await shEnsureStream(SH.forceFreshStream || wasPlaying);
+    if (wasPlaying) shDbg('開錄前先停掉正在播放的音訊');
+    const stream = await shEnsureStream();
     SH.forceFreshStream = false;
     const mime = SH.skipMime ? '' : shPickMime();
     SH.lastMime = mime || '瀏覽器預設';
@@ -2555,6 +2558,9 @@ async function shToggleRec() {
       shDbg('onstop: 段數=' + SH.chunks.length + ' 錄了 ' +
             ((Date.now() - SH.recStartedAt) / 1000).toFixed(1) + ' 秒 軌道=' + shTrackInfo());
       clearTimeout(SH.recTimer);
+      // 錄完就把麥克風放掉：下一次一定重抓（見 shEnsureStream 的實機證據），
+      // 順便讓手機的錄音指示燈立刻熄滅，不用等離開畫面。
+      if (SH.stream) { try { SH.stream.getTracks().forEach(t => t.stop()); } catch (e) {} SH.stream = null; }
       const type = (SH.rec && SH.rec.mimeType) || 'audio/webm';
       const blob = new Blob(SH.chunks, { type });
       shClearBlob();

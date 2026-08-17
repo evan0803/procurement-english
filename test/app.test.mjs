@@ -348,6 +348,7 @@ describe('跟讀錄音：空音訊與失效的麥克風串流', () => {
     window.MediaRecorder.isTypeSupported = () => true;
     SH.stream = null; SH.rec = null; SH.chunks = [];
     SH.myAudio = null; SH.starting = false;
+    URL.createObjectURL = () => 'blob:test'; URL.revokeObjectURL = () => {};
     SH.skipMime = false; SH.forceFreshStream = false;
   `;
 
@@ -434,14 +435,29 @@ describe('跟讀錄音：空音訊與失效的麥克風串流', () => {
     assert.equal(paused, true, '換到第三階段時，上一段錄音還在播');
   });
 
-  test('軌道正常時不重抓，避免 iOS 重複跳權限', async () => {
-    const gum = await run(`(async () => {
+  test('每次錄音都重抓串流，即使舊的看起來還健康', async () => {
+    // Bug（實機除錯面板，10 次取樣）：串流年齡 0.3s 的 7 次全部成功；
+    // 19.4s / 27.6s / 27.9s 的 3 次全部錄到 0 段——而且失敗當下軌道仍回報
+    // readyState=live、muted=false。iOS 會把閒置的麥克風串流靜靜掐掉，
+    // 狀態旗標看不出來，所以「檢查健康後沿用」一定會漏，只能每次重抓。
+    const r = await run(`(async () => {
       ${recStub}
-      SH.stream = window.__mkStream({});                // live 且未靜音
+      SH.stream = window.__mkStream({});                // live 且未靜音，看起來完全健康
       await shToggleRec();
       clearTimeout(SH.recTimer);
-      return window.__gum;
+      return { 重抓次數: window.__gum, 用的是新串流: SH.stream !== null };
     })()`);
-    assert.equal(gum, 0);
+    assert.equal(r.重抓次數, 1, '沿用了看起來健康的舊串流，iOS 上會錄到 0 段');
+  });
+
+  test('錄完就釋放麥克風（指示燈不該一直亮）', async () => {
+    const released = await run(`(async () => {
+      ${recStub}
+      await shToggleRec();
+      SH.chunks = [{ size: 10 }];
+      SH.rec.stop();
+      return SH.stream === null;
+    })()`);
+    assert.equal(released, true, '錄完沒有釋放麥克風');
   });
 });
