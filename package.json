@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/app.test.mjs"
+    "test": "node --test test/app.test.mjs test/quick.test.mjs"
   },
   "devDependencies": {
     "jsdom": "^24.1.3"
