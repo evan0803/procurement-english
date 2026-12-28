@@ -1,0 +1,54 @@
+# 自動補音檔：每天檢查一次詞彙庫，替還沒有自然語音的例句產生 mp3 並存進 app/audio/us。
+# 沒有新句子時什麼都不做、不會產生 commit。
+# 要停用：GitHub 網頁 Actions → audio → 右上 ⋯ → Disable workflow。
+name: audio
+on:
+  schedule:
+    - cron: '17 22 * * *'      # 台北 06:17
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/audio.yml', 'generate_tts.py', 'export_vocab.py']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: audio
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install edge-tts==7.4.3
+      - run: python export_vocab.py
+      # 語音與縮寫念法必須與既有音檔相同，否則會全部重做
+      - run: python generate_tts.py --accent us --spell-style off --out app/audio
+      - name: 存回專案並更新網站
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add app/audio/us
+          if git diff --cached --quiet -- '*.mp3'; then echo "沒有新音檔"; exit 0; fi
+          n=$(git diff --cached --name-only -- '*.mp3' | wc -l)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "audio: 自動補上 $n 句自然語音"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          # 用內建權杖推送不會自動觸發 GitHub Pages 更新，要自己叫
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: 確認沒有缺漏（有缺就亮紅燈）
+        run: |
+          python - <<'PY'
+          import json, sys
+          from generate_tts import load_vocab, build_jobs
+          want = {c for c, k, _ in build_jobs(load_vocab("vocabulary.json"), False, "off")}
+          have = set(json.load(open("app/audio/us/manifest.json", encoding="utf-8"))["example"])
+          miss = sorted(want - have)
+          print("應有 %d・已有 %d・缺 %d" % (len(want), len(want & have), len(miss)))
+          sys.exit("缺音檔：" + ", ".join(miss[:20]) if miss else 0)
+          PY

@@ -42,6 +42,23 @@ self.addEventListener('fetch', event => {
   // 跨網域（Supabase 等）一律不攔截，直接放行，確保雲端讀寫永遠即時。
   if (url.origin !== self.location.origin) return;
 
+  // 音檔清單：network-first。它會隨自動補音檔更新，走 cache-first 的話
+  // 手機會一直拿到舊清單，新句子永遠用不到自然語音。離線才用快取。
+  if (url.pathname.endsWith('/manifest.json')) {
+    event.respondWith(
+      fetch(req)
+        .then(res => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then(cached => cached || Response.error()))
+    );
+    return;
+  }
+
   // Navigation（整頁載入）：network-first，失敗才 fallback 快取，
   // 這樣未來部署新版 index.html 不會被舊快取卡死。
   if (req.mode === 'navigate') {
