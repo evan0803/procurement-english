@@ -19,6 +19,7 @@ class H(http.server.BaseHTTPRequestHandler):
             t=u.path.split('/')[-1]; o=int(q.get('offset',['0'])[0]); rows=V if t=='vocabulary' else sorted(P.values(),key=lambda p:p['vocabulary_id']) if t=='study_progress' else list(DAYS.values())
             return self.out(200,json.dumps(rows[o:o+1000],ensure_ascii=False).encode())
         p=os.path.normpath(ROOT+urllib.parse.unquote(u.path))
+        if os.path.isdir(p): p+='/index.html'
         if not os.path.isfile(p): return self.out(404)
         b=open(p,'rb').read()
         if p.endswith('.html'): b=b.replace(b'https://idomnpkciupehnpthmgx.supabase.co',b'http://localhost:8123')
