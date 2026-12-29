@@ -482,31 +482,47 @@ function drawWave() {
 }
 function progress(p) { $('g1').setAttribute('offset', p); $('g2').setAttribute('offset', p); }
 
+let spare = '';                              // 備用播放時產生的暫時網址，用完要釋放
 function stop() {
   token++; playing = false; audio.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (spare) { URL.revokeObjectURL(spare); spare = ''; }
   progress(0);
 }
 function play(c, rate, done) {
   stop();
-  const t = token;
-  let over = false, fell = false;
+  const t = token, url = (media.get(c.id) || {}).url || audioUrl(c);
+  let over = false, voice = false, tries = 0;
   const end = () => { if (t !== token || over) return; over = true; playing = false; audio.pause(); progress(1); if (done) done(); };
-  const fallback = () => { if (t === token && !fell && !over) { fell = true; speakAloud(c, rate, end); } };   // 沒有音檔就用手機內建語音
+  // 播不出來時：先把整個檔案抓下來再播一次；真的沒有音檔，才用手機內建語音。
+  // onerror 和 play() 的拒絕會各報一次，用 tries 認出是同一次失敗
+  const failed = async n => {
+    if (t !== token || over || n !== tries) return;
+    tries++;
+    const whole = n === 0 && await fetch(url).then(r => r.ok ? r.blob() : null).catch(() => null);
+    if (t !== token || over) return;
+    if (whole) load(spare = URL.createObjectURL(whole));
+    else { voice = true; speakAloud(c, rate, end); }
+  };
+  const load = src => {
+    const n = tries;
+    audio.onerror = () => failed(n);
+    audio.src = src;
+    audio.defaultPlaybackRate = audio.playbackRate = rate;
+    const p = audio.play();
+    if (p) p.catch(e => {
+      if (t !== token) return;
+      if (e.name === 'NotAllowedError') { playing = false; if (view === 'listen') $('l-tip').textContent = '點一下聲波播放'; }
+      else if (e.name !== 'AbortError') failed(n);
+    });
+  };
   playing = true;
-  audio.onended = end; audio.onerror = fallback;
-  audio.src = (media.get(c.id) || {}).url || audioUrl(c);
-  audio.defaultPlaybackRate = audio.playbackRate = rate;
-  const p = audio.play();
-  if (p) p.catch(e => {
-    if (t !== token) return;
-    if (e.name === 'NotAllowedError') { playing = false; if (view === 'listen') $('l-tip').textContent = '點一下聲波播放'; }
-    else if (e.name !== 'AbortError') fallback();
-  });
+  audio.onended = end;
+  load(url);
   const tick = () => {
     if (t !== token || over) return;
     const m = media.get(c.id), total = (m && m.end) || audio.duration;
-    if (!fell && total) { progress(Math.min(1, audio.currentTime / total)); if (audio.currentTime >= total) return end(); }
+    if (!voice && total) { progress(Math.min(1, audio.currentTime / total)); if (audio.currentTime >= total) return end(); }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
