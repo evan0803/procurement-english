@@ -25,15 +25,15 @@ SPY="""window.__t=[];window.__c=0;window.__ev=[];window.__no=0;
 for(const k of['touchstart','touchend','click'])document.addEventListener(k,e=>{const p=(e.changedTouches&&e.changedTouches[0])||e;__t.push(k+':'+(e.target.id||e.target.parentNode&&e.target.parentNode.id||e.target.tagName)+'@'+Math.round(p.clientX)+','+Math.round(p.clientY));if(k==='click')__c++},true);
 for(const k of['play','playing','pause','ended','error','stalled','waiting'])audio.addEventListener(k,()=>__ev.push(k+'@'+Math.round(performance.now())));
 const P=HTMLMediaElement.prototype,F=P.play;P.play=function(){const r=F.call(this);r&&r.catch(e=>{__ev.push('reject:'+e.name);if(e.name==='NotAllowedError')__no++});return r}"""
-def press(i):                                 # 真的手指點擊；模擬器慢的時候會被當成長按，要多試幾次
-    for k in range(25):
-        n=J('window.__c||0')
+def press(i):                                 # 真的手指觸碰。模擬器很慢，一下會被拖成長按，下一次觸碰時前一下才放開
+    for k in range(20):
         try: d.find_element(By.ID,i).click()
-        except Exception as e: print('   press',i,type(e).__name__); return False
-        time.sleep(.7)
-        if J('window.__c||0')>n: print('   press',i,'第',k+1,'次點到'); return True
-        time.sleep(1.5)
-    print('   press',i,'一直被當成長按',J('__t.slice(-4)')); return False
+        except Exception as e:
+            if J('started'): print('   press',i,'第',k+1,'次成立'); return True
+            print('   press',i,type(e).__name__); return False
+        time.sleep(.8)
+        if J('started'): print('   press',i,'第',k+1,'次成立',J('__t.slice(-3)')); return True
+    print('   press',i,'沒有成立',J('__t.slice(-4)')); return False
 def tap(i):                                   # 其餘用程式點：沒有手指觸發，正好考驗聲音是否已經放行
     if not J("(()=>{const e=document.getElementById(%s);return !!e.offsetParent})()"%json.dumps(i)): print('   ',i,'看不到'); return False
     d.execute_script("document.getElementById(arguments[0]).click()",i); return True
