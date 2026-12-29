@@ -767,12 +767,25 @@ function leaveSort() { from = null; if (round.queue.length) openRound(); else fi
 // ══ 按鍵 ═════════════════════════════════════════════════════════════
 // 擋連點：畫面一換，同一個位置的按鈕就換了意思，剛換的那一瞬間不收
 const freeze = () => { lock = performance.now() + 350; };
-const tap = (id, fn) => $(id).addEventListener('click', () => {
-  if (performance.now() < lock) return;
-  const v = view, c = cur;
-  fn();
-  if (view !== v || cur !== c) freeze();
-});
+// 一般點按走 click。iPhone 上按住超過約半秒才放開，Safari 不會送出 click，這種慢按由 touchend 接手；滑動不算。
+function tap(id, fn) {
+  const el = $(id);
+  let from = null;
+  const run = () => {
+    if (performance.now() < lock) return;
+    const v = view, c = cur;
+    fn();
+    if (view !== v || cur !== c) freeze();
+  };
+  el.addEventListener('click', run);
+  el.addEventListener('touchstart', e => { const p = e.changedTouches[0]; from = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, at: performance.now() } : null; }, { passive: true });
+  el.addEventListener('touchcancel', () => { from = null; });
+  el.addEventListener('touchend', e => {
+    const p = e.changedTouches[0], slow = from && performance.now() - from.at > 500 && Math.hypot(p.clientX - from.x, p.clientY - from.y) < 12;
+    from = null;
+    if (slow) { e.preventDefault(); run(); }  // 擋掉可能隨後補來的 click，免得算兩次
+  });
+}
 function judge(ok) { settle(ok ? helped ? 'hard' : 'good' : 'fail'); answer(true); }
 function setSilent(on) {
   prefs.silent = on; write(K.prefs, prefs); drawSound();
