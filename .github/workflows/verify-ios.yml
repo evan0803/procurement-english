@@ -1,0 +1,22 @@
+name: verify-ios
+on:
+  push:
+    branches: [verify-ios]
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv v && v/bin/pip -q install selenium
+      - name: 啟動 iPhone 模擬器
+        run: |
+          xcrun simctl list devices available | grep -E 'iOS|iPhone' | tail -30
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];k=sorted([x for x in d if 'iOS' in x and any('iPhone' in e['name'] for e in d[x])],key=lambda x:[int(n) for n in x.split('iOS-')[1].split('-')]);L=[e for e in d[k[-1]] if 'iPhone' in e['name']];print(L[0]['udid']);print(k[-1],L[0]['name'],file=sys.stderr)")
+          echo "UDID=$U" >> $GITHUB_ENV
+          xcrun simctl boot $U; xcrun simctl bootstatus $U
+          sudo safaridriver --enable
+      - run: v/bin/python -u .verify/ios.py $UDID
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: out }

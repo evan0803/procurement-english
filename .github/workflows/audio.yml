@@ -1,10 +1,12 @@
-# 自動補音檔：每天檢查一次詞彙庫，替還沒有自然語音的例句產生 mp3 並存進 app/audio/us。
+# 自動補音檔：每天檢查三次詞彙庫，替還沒有自然語音的例句產生 mp3 並存進 app/audio/us。
 # 沒有新句子時什麼都不做、不會產生 commit。
 # 要停用：GitHub 網頁 Actions → audio → 右上 ⋯ → Disable workflow。
 name: audio
 on:
   schedule:
-    - cron: '17 22 * * *'      # 台北 06:17
+    # 台北 04:23、12:23、20:23。GitHub 的排程不準時：2026-12-29 那次排 06:17，實際 12:13 才跑。
+    # 一天三次是為了晚個幾小時也不影響隔天練習。
+    - cron: '23 4,12,20 * * *'
   workflow_dispatch:
   push:
     branches: [main]
