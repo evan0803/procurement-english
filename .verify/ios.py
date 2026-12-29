@@ -4,7 +4,13 @@ from selenium import webdriver
 from selenium.webdriver.common.by import By
 UD=sys.argv[1]; srv=subprocess.Popen([sys.executable,'.verify/server.py']); time.sleep(1); os.makedirs('out',exist_ok=True)
 o=webdriver.SafariOptions(); o.set_capability('platformName','iOS'); o.set_capability('safari:useSimulator',True); o.set_capability('safari:deviceType','iPhone'); o.set_capability('safari:deviceUDID',UD)
-d=webdriver.Safari(options=o); d.set_script_timeout(20); print(d.capabilities.get('safari:platformVersion'),d.capabilities.get('safari:deviceName'),flush=True)
+subprocess.run(['xcrun','simctl','openurl',UD,'http://localhost:8123/app/icons/quick-180.png']); time.sleep(25)   # 先把 Safari 暖開
+for k in range(5):
+    try: d=webdriver.Safari(options=o); break
+    except Exception as e:
+        print('session 第',k+1,'次失敗',str(e)[:120],flush=True); time.sleep(15)
+else: subprocess.run(['xcrun','simctl','io',UD,'screenshot','--type=jpeg','out/no-session.jpg']); sys.exit('沒有 session')
+d.set_script_timeout(20); print(d.capabilities.get('safari:platformVersion'),d.capabilities.get('safari:deviceName'),flush=True)
 J=lambda s,*a:d.execute_script('return '+s,*a)
 R=[]
 def ok(c,m): R.append(bool(c)); print(('  ok  ' if c else ' FAIL ')+m,flush=True)
