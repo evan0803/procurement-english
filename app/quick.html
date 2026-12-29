@@ -125,7 +125,7 @@
     <section data-v="say answer" hidden>
       <div class="text" id="text"><p class="en" id="t-en" lang="en"></p><p class="zh" id="t-zh"></p></div>
       <div class="key" id="t-key"><b id="k-en" lang="en"></b><i id="k-ph"></i><p id="k-zh"></p></div>
-      <div class="pills" id="s-help"><button class="pill" id="b-hint">給提示</button></div>
+      <div id="s-ask"><p class="tip" style="margin-top:18px">空格怎麼說？說出聲最好</p><div class="pills" id="s-help" style="margin-top:12px"><button class="pill" id="b-hint">給提示</button></div></div>
       <div class="pills" id="a-help"><button class="pill" id="b-replay">再聽</button><button class="pill" id="b-replay-slow">慢速</button><button class="pill" id="b-explain">看解說</button></div>
     </section>
 
@@ -146,7 +146,7 @@
       <label class="row"><span>自動換下一句<small>答對後看完答案，自己往下走</small></span><input type="checkbox" id="m-auto"></label>
       <label class="row"><span>不出聲練習<small>全部改成看中文、說英文</small></span><input type="checkbox" id="m-silent"></label>
       <button class="row" id="m-sort"><span>清掉早就會的<small>一次看 10 句，把不用練的劃掉</small></span></button>
-      <a class="row" href="./index.html?from=quick"><span>詞彙庫、新增、跟讀<small>開啟原本的完整版</small></span></a>
+      <a class="row" href="./index.html"><span>詞彙庫、新增、跟讀<small>開啟原本的完整版</small></span></a>
     </section>
   </main>
 
@@ -165,7 +165,7 @@
 // ══ 每天 5 句 ═════════════════════════════════════════════════════════
 // 與 index.html 共用同一份雲端進度與本機快取（prcmt_sm2_v2 等鍵名、欄位都相同），兩邊可以混用。
 // 每題只做一個決定：右邊會、左邊不會。難易、語速、下次何時出現都由系統處理。
-const ROUND = 5, MAX_REPEAT = 2, LATE_DAYS = 14, LONG_WORDS = 22, RETIRE_DAYS = 180, MAX_DAYS = 365;
+const ROUND = 5, MAX_REPEAT = 2, FIRST_DAYS = 3, LATE_DAYS = 14, LONG_WORDS = 22, RETIRE_DAYS = 180, MAX_DAYS = 365;
 
 // ── 日期：一律用本地曆日字串，不能用 UTC（台北早上 8 點前會差一天）──
 function localDateStr(d) {
@@ -180,9 +180,10 @@ const defSm2 = () => ({ reps: 0, interval: 0, ef: 2.5, next: null, lapses: 0, re
 // 畫面上只有兩個鍵，四種評分由系統判斷：
 //   fail 不會 → 今天再考；hard 用了放慢或提示才會 → 間隔只加一點；good 一次就會 → 標準間隔；
 //   easy 太簡單 → 收起來，半年後再抽查。
-// 準時複習時，fail / hard / good 與 index.html 的 sm2() 完全一致（test 會比對）。
-// 逾期還答得出來，代表記得比排程預期的牢，把逾期天數的一半算進間隔（Anki 的做法），
-// 否則擱了四個月的舊卡答對之後，兩三週又全部回來。
+// 準時複習時，fail / hard / good 與 index.html 的 sm2() 完全一致（test 會比對），只有兩個例外：
+// 一、第一次見面就會，表示本來就會，3 天後再確認，不必明天又出現。
+// 二、逾期還答得出來，代表記得比排程預期的牢，把逾期天數的一半算進間隔（Anki 的做法），
+//     否則擱了四個月的舊卡答對之後，兩三週又全部回來。
 function schedule(prev, verdict, today) {
   const s = { ...prev }, late = s.next ? Math.max(0, dayDiff(s.next, today)) : 0;
   s.reviews = (s.reviews || 0) + 1;
@@ -200,7 +201,7 @@ function schedule(prev, verdict, today) {
       s.ef = Math.max(1.3, s.ef - 0.15);
     } else {
       const grown = Math.round((s.interval + Math.floor(late / 2)) * s.ef);
-      s.interval = s.reps === 0 ? 1 : s.reps === 1 ? Math.max(6, late ? grown : 6) : grown;
+      s.interval = s.reps === 0 ? (s.next ? 1 : FIRST_DAYS) : s.reps === 1 ? Math.max(6, grown) : grown;
     }
     s.interval = Math.min(MAX_DAYS, s.interval);
     s.reps++;
@@ -248,8 +249,8 @@ function findCloze(c, text) {
     const y = x.replace(/-/g, '');
     return (!!head && !!x && sameWord(x, head)) || (y.length > 5 && solid.length > 5 && (solid.startsWith(y) || y.startsWith(solid)));
   });
-  // 空格最多 7 個字，至少留 1 個字；整句的意思由畫面上的中文提供
-  const span = Math.max(1, Math.min(7, n - 1));
+  // 空格最多 5 個字：想得起來重點就好，再長會變成背整句。至少留 1 個字，整句的意思由中文提供
+  const span = Math.max(1, Math.min(5, n - 1));
   const opener = word(String(phrase || '').trim().split(/\s+/)[0]);              // in terms of：片語自己以介系詞開頭
   let best = null;
   for (let a = 0; a < n; a++) {
@@ -266,7 +267,7 @@ function findCloze(c, text) {
       else if (c.type !== 'sentence_pattern' && WEAK.has(w[b]) && b > a && !sameWord(w[b], en[en.length - 1] || '')) continue;
       hits[b].forEach(k => got.add(k));
       hasHead = hasHead || isHead[b];
-      const len = b - a + 1, score = got.size + (hasHead ? 1 : 0) + stuck.size * .5 - commas - Math.max(0, len - 5) * .4;
+      const len = b - a + 1, score = got.size + (hasHead ? 1 : 0) + stuck.size * .5 - commas;
       if (!best || score > best.score || (score === best.score && len > best.len && len <= 4)) best = { a, b, score, len };
     }
   }
@@ -627,7 +628,7 @@ function drawText() {
     en.replaceChildren(g.before, m, g.after);
   }
   $('t-key').hidden = $('a-help').hidden = asking;
-  $('s-help').hidden = !asking || helped;
+  $('s-ask').hidden = !asking; $('s-help').hidden = helped;
 }
 
 // 作答與改判都走這裡：從 base 重算，所以按幾次都不會重複累加
@@ -661,7 +662,7 @@ function answer(first, explain) {
   $('n-links').hidden = !ok; $('n-again').hidden = ok;
   $('b-undo').hidden = easy;
   $('b-easy').textContent = easy ? '已收起，半年後再抽查。按這裡取消' : '太簡單，先收起來';
-  $('again-msg').textContent = round.queue.includes(cur.id) ? '等一下會再考你一次' : '明天再考一次';
+  $('again-msg').textContent = (prefs.silent ? '' : '跟著唸一遍，') + (round.queue.includes(cur.id) ? '等一下再考一次' : '明天再考一次');
   $('next-label').textContent = round.queue.length ? '下一句' : '完成';
   show('answer', 'next');
   if (!first) return;
@@ -750,7 +751,12 @@ function leaveSort() { from = null; if (round.queue.length) openRound(); else fi
 // ══ 按鍵 ═════════════════════════════════════════════════════════════
 // 擋連點：畫面一換，同一個位置的按鈕就換了意思，剛換的那一瞬間不收
 const freeze = () => { lock = performance.now() + 350; };
-const tap = (id, fn) => $(id).addEventListener('click', () => { if (performance.now() >= lock) { freeze(); fn(); } });
+const tap = (id, fn) => $(id).addEventListener('click', () => {
+  if (performance.now() < lock) return;
+  const v = view, c = cur;
+  fn();
+  if (view !== v || cur !== c) freeze();
+});
 function judge(ok) { settle(ok ? helped ? 'hard' : 'good' : 'fail'); answer(true); }
 function setSilent(on) {
   prefs.silent = on; write(K.prefs, prefs); drawSound();
@@ -768,7 +774,7 @@ tap('b-no', () => judge(false));
 tap('b-yes', () => judge(true));
 tap('b-next', next);
 tap('b-undo', () => { stop(); settle('fail'); answer(true); });
-tap('b-easy', () => { settle(verdict === 'easy' ? helped ? 'hard' : 'good' : 'easy'); answer(false); autoNext(2400); });
+tap('b-easy', () => { freeze(); settle(verdict === 'easy' ? helped ? 'hard' : 'good' : 'easy'); answer(false); autoNext(2400); });
 tap('b-replay', () => { hold(); play(cur, 1); });
 tap('b-replay-slow', () => { hold(); play(cur, .75); });
 tap('b-explain', () => answer(false, true));
@@ -801,6 +807,7 @@ function wake() {
   if (Date.now() - syncedAt > 6e5) refresh();
 }
 document.addEventListener('visibilitychange', wake);
+document.addEventListener('touchstart', () => {}, { passive: true });   // iOS 要有這個，按鈕按下去才會有反應的樣子
 window.addEventListener('pageshow', e => { if (e.persisted) wake(); });
 window.addEventListener('online', () => refresh());
 

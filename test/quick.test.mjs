@@ -27,11 +27,18 @@ before(() => { q = open('quick.html'); idx = open('index.html'); });
 // ── 排程 ──
 test('準時複習時，三種結果與 index.html 的 sm2() 完全一致', () => {
   const today = q.eval('localDateStr()');
-  for (const s of [{}, { reps: 1, interval: 1, next: today }, { reps: 3, interval: 15, next: today }, { reps: 4, interval: 38, ef: 2.7, next: today }])
+  for (const s of [{ reps: 0, interval: 0, next: today, lapses: 1 }, { reps: 1, interval: 1, next: today }, { reps: 3, interval: 15, next: today }, { reps: 4, interval: 38, ef: 2.7, next: today }])
     for (const [v, grade] of [['fail', 1], ['hard', 2], ['good', 4]]) {
       q.__x = sm2(s); idx.__x = { sm2: sm2(s) };
       assert.deepEqual(plain(q.eval(`schedule(__x,'${v}','${today}')`)), plain(idx.eval(`sm2(__x,${grade}).sm2`)), v + JSON.stringify(s));
     }
+});
+test('第一次見面就會，3 天後再確認；漏過再答對，明天就考', () => {
+  const run = (s, v) => { q.__x = s; return plain(q.eval(`schedule(__x,'${v}','${TODAY}')`)); };
+  assert.equal(run(sm2(), 'good').interval, 3);
+  assert.equal(run(sm2(), 'hard').interval, 1);
+  assert.equal(run(run(sm2(), 'fail'), 'good').interval, 1);
+  assert.equal(run({ ...run(sm2(), 'good'), next: TODAY }, 'good').interval, 8);
 });
 test('逾期還答得出來，把逾期天數的一半算進間隔；最長一年', () => {
   const run = (s, v = 'good') => { q.__x = sm2(s); return plain(q.eval(`schedule(__x,'${v}','${TODAY}')`)); };
