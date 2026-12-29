@@ -2,6 +2,11 @@ name: verify-ios
 on:
   push:
     branches: [verify-ios]
+permissions:
+  contents: write
+concurrency:
+  group: verify-ios
+  cancel-in-progress: true
 jobs:
   ios:
     runs-on: macos-15
@@ -18,5 +23,6 @@ jobs:
           sudo safaridriver --enable
       - run: v/bin/python -u .verify/ios.py $UDID
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: out }
+        run: |
+          git config user.name verify; git config user.email verify@localhost
+          git checkout -q --orphan shots; git rm -rfq --cached . ; git add -f out; git commit -qm shots; git push -qf origin HEAD:refs/heads/verify-ios-out
