@@ -9,7 +9,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ios:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -25,4 +29,4 @@ jobs:
       - if: always()
         run: |
           git config user.name verify; git config user.email verify@localhost
-          git checkout -q --orphan shots; git rm -rfq --cached . ; mkdir -p out; date > out/when.txt; git add -f out; git commit -qm shots; git push -qf origin HEAD:refs/heads/verify-ios-out
+          git checkout -q --orphan shots; git rm -rfq --cached . ; mkdir -p out; date > out/when.txt; git add -f out; git commit -qm shots; git push -qf origin HEAD:refs/heads/verify-ios-out-${{ matrix.os }}
